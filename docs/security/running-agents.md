@@ -9,6 +9,7 @@
 Agent CLIs run with your rights and login environment, including secrets. Deshi runs inside the daemon and uses that environment for commands.
 
 - **Reads:** At startup before serving requests, the daemon reads the login environment and finds CLIs on `PATH`.
+  - Ante's, when it isn't on `PATH`, from `$ANTE_HOME/bin` or `~/.ante/bin`, and Antigravity's from `~/.local/bin`. On Windows those are looked for with one of `PATHEXT`'s extensions (`ante.exe`, `agy.exe`; a `.cmd` runs under the batch file rules).
 - **Runs:** Your shell runs its configuration with `-l -i -c`. Until the first successful read, a parallel `-l -c` supplies a fallback.
   - Discovery runs `--version`, `claude auth status` and `freehand acp --help` as you.
   - MCP servers and Skills reuse results while the resolved path, modification time and size match. The cache controls page listings only. Chat startup checks independently.

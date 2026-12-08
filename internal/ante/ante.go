@@ -26,6 +26,7 @@ import (
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/procgroup"
+	"github.com/afrase/nushi/internal/shellenv"
 )
 
 // Command is the nushid subcommand that runs the bridge.
@@ -111,7 +112,7 @@ func binary() (string, error) {
 		return p, nil
 	}
 	for _, p := range Also() {
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+		if p := shellenv.LookPath(p, os.Environ()); p != "" { // ante.exe on Windows
 			return p, nil
 		}
 	}
