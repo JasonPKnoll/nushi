@@ -35,8 +35,8 @@ func TestToggleAsksClaudeAndReadsItBack(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
 	folder, _ := filepath.EvalSymlinks(t.TempDir())
 	dir := fakeClaude(t)
-	testcheck.Write(t, filepath.Join(cfg, ".claude.json"), `{"mcpServers":{"web":{"command":"w"}},"projects":{"`+folder+`":{"mcpServers":{"loc":{"command":"l"}}}}}`)
-	off := `{"mcpServers":{"web":{"command":"w"}},"projects":{"` + folder + `":{"mcpServers":{"loc":{"command":"l"}},"disabledMcpServers":["web"],"x":1}}}`
+	testcheck.Write(t, filepath.Join(cfg, ".claude.json"), `{"mcpServers":{"web":{"command":"w"}},"projects":{"`+filepath.ToSlash(folder)+`":{"mcpServers":{"loc":{"command":"l"}}}}}`)
+	off := `{"mcpServers":{"web":{"command":"w"}},"projects":{"` + filepath.ToSlash(folder) + `":{"mcpServers":{"loc":{"command":"l"}},"disabledMcpServers":["web"],"x":1}}}`
 	t.Setenv("FAKE_CONFIG", off)
 	t.Setenv("FAKE_ANSWER", `{"type":"control_response","response":{"subtype":"success","request_id":"toggle"}}`)
 	ctx := context.Background()

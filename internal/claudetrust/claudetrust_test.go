@@ -62,7 +62,7 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 	if trusted(repo) || trusted(filepath.Join(repo, ".claude")) {
 		t.Error("an untrusted repository is trusted")
 	}
-	testcheck.Write(t, filepath.Join(config, ".claude.json"), `{"projects":{"`+repo+`":{"hasTrustDialogAccepted":true}}}`)
+	testcheck.Write(t, filepath.Join(config, ".claude.json"), `{"projects":{"`+filepath.ToSlash(repo)+`":{"hasTrustDialogAccepted":true}}}`)
 	testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "first")
 	wt := filepath.Join(filepath.Dir(repo), filepath.Base(repo)+"-wt")
 	testcheck.Git(t, repo, "worktree", "add", "-q", wt)
@@ -129,7 +129,7 @@ func TestTheHomeFolder(t *testing.T) {
 	}
 	download := filepath.Join(home, "Downloads", "evil")
 	testcheck.NoErr(t, os.MkdirAll(download, 0o700))
-	testcheck.Write(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+home+`":{"hasTrustDialogAccepted":true}}}`)
+	testcheck.Write(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+filepath.ToSlash(home)+`":{"hasTrustDialogAccepted":true}}}`)
 	if ok, _ := (Trust{}).Trusted(home, []string{home}); !ok {
 		t.Error("the home folder itself isn't trusted")
 	}
