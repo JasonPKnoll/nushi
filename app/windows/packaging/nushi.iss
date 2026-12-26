@@ -4,12 +4,16 @@
 ; app_install_windows.dart looks for it. It installs for the user who runs
 ; it, with no admin rights: the files to %LOCALAPPDATA%\Programs\Nushi, a
 ; Start menu shortcut, and the uninstaller's entry in Apps (HKCU). The
-; uninstaller removes what it installed and nothing else: the data folder,
-; %LOCALAPPDATA%\Nushi, and the assistant's home, %USERPROFILE%\.nushi\assistant,
-; stay.
+; uninstaller removes what it installed, and the app's entries named
+; below: the data folder, %LOCALAPPDATA%\Nushi, and the assistant's home,
+; %USERPROFILE%\.nushi\assistant, stay.
 ; Paths here are relative to this file's folder.
 ;
 ; NUSHI_VERSION is the version (X.Y.Z or X.Y.Z-suffix), set by the script.
+; The uninstaller also removes what the app wrote that names this install:
+; Start at login's Run value, when it starts this install's nushi.exe, the
+; registration of its AppUserModelID for notifications, and its activator's
+; COM server, when that starts this install's nushi.exe.
 
 #define Version GetEnv("NUSHI_VERSION")
 #if Version == ""
@@ -95,6 +99,17 @@ const
   { nushid -stop-for-setup's exit codes (cmd/nushid/stopforsetup_windows.go). }
   SetupStopped = 0;
   SetupAppOpen = 3;
+  { Start at login's entry, as the app writes it (login_item_windows.dart):
+    a value of the user's Run key, and Windows's record of whether it's
+    turned off in Settings > Apps > Startup. }
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+  LoginValue = 'Nushi daemon';
+  { Where the app registers its AppUserModelID's name and icon for its
+    notifications, and the COM server a click on one starts, as the
+    notifications' runner code writes them (app_identity.cpp). }
+  AppIdKey = 'Software\Classes\AppUserModelId\{#AppUserModelID}';
+  ActivatorKey = 'Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}';
 
 { StopInstall runs Daemon (a nushid.exe) with -stop-for-setup on the
   install's folder until nothing of Nushi's runs from there, asking the
@@ -152,8 +167,33 @@ begin
       Abort;
 end;
 
+{ Once the files are gone: Start at login's entry if it starts this
+  install's app (another copy's is that copy's), as Linux's install.sh
+  --uninstall removes its autostart entry; the AppUserModelID's
+  registration, so Windows's notification settings don't list Nushi; and
+  its activator's COM server if it starts this install's app, so nothing
+  starts a program that's gone when a notification is clicked. }
+procedure RemoveAppEntries();
+var
+  App, Command: String;
+begin
+  App := ExpandConstant('{app}\nushi.exe');
+  if RegQueryStringValue(HKCU, RunKey, LoginValue, Command) and
+    ((CompareText(Command, '"' + App + '" -login') = 0) or (CompareText(Command, App + ' -login') = 0)) then
+  begin
+    RegDeleteValue(HKCU, RunKey, LoginValue);
+    RegDeleteValue(HKCU, ApprovedKey, LoginValue);
+  end;
+  RegDeleteKeyIncludingSubkeys(HKCU, AppIdKey);
+  if RegQueryStringValue(HKCU, ActivatorKey + '\LocalServer32', '', Command) and
+    ((CompareText(Command, '"' + App + '"') = 0) or (CompareText(Command, App) = 0)) then
+    RegDeleteKeyIncludingSubkeys(HKCU, ActivatorKey);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    StopForUninstall();
+    StopForUninstall()
+  else if CurUninstallStep = usPostUninstall then
+    RemoveAppEntries();
 end;

@@ -180,8 +180,11 @@ The installer runs as you and never asks for admin rights. Inno Setup builds it 
   - Apps lists the uninstaller through `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{218123F6-E223-4E43-B3EB-4559E4600DA6}_is1`.
 - **Runs:** Before it changes files, the installer runs its own `nushid.exe` from its temporary folder as [`-stop-for-setup`](linux-and-windows.md#the-installers-stop-nushid--stop-for-setup). The uninstaller runs the installed one, only after you confirm the uninstall and before it removes any file.
   - The last page's Launch Nushi opens the shortcut. It's ticked by default and skipped in a silent run.
-- **Limits:** The uninstaller removes only what the installer wrote. The data folder `%LOCALAPPDATA%\Nushi` and the assistant's home `%USERPROFILE%\.nushi\assistant` stay.
+- **Limits:** The uninstaller removes what the installer wrote and what the app writes that names the install. The data folder `%LOCALAPPDATA%\Nushi` and the assistant's home `%USERPROFILE%\.nushi\assistant` stay.
   - While Nushi is open, the installer and uninstaller change nothing. A silent run waits on the Retry box unless it has `/SUPPRESSMSGBOXES`, which fails it at once.
+  - The uninstaller deletes Start at login's `Nushi daemon` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` only when it starts this install's `nushi.exe`, with its `StartupApproved` record.
+  - It deletes `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`, the app's registration for notifications.
+  - It deletes `HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}`, the COM server a click on a notification starts, only when its `LocalServer32` is this install's `nushi.exe`.
   - Nothing goes under `HKLM` or Program Files. The build job has a read-only token.
 - **Not covered:** The installer lacks a signature, so SmartScreen warns. Its `.sha256` comes from the same release and checks only download integrity.
   - Any program of yours can change the installed files, as with the Linux tarball.

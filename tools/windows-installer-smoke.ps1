@@ -5,9 +5,11 @@
 # with its daemon running, which the installer stops by the daemon's stop
 # event; an uninstall refused while the app is open (a stand-in program at
 # nushi.exe's path), then one with the daemon running, which removes all of
-# it and leaves the data folder. CI's only: it changes that account's Start
-# menu and Apps, which a runner throws away. The daemon it starts has a
-# data folder of its own under RUNNER_TEMP.
+# it, and Start at login's entry, the app id's registration and its
+# activator the app writes, and leaves the data folder. CI's only: it
+# changes that account's Start menu, Apps and Run key, which a runner
+# throws away. The daemon it starts has a data folder of its own under
+# RUNNER_TEMP.
 # Usage: pwsh tools/windows-installer-smoke.ps1 <the installer>
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
@@ -106,14 +108,31 @@ Stop-Process -Id $standIn.Id -Force
 $standIn.WaitForExit()
 Write-Host "uninstall refused while the app was open"
 
-# Uninstalled with the daemon running: everything installed is gone, the
-# data folders stay.
+# Uninstalled with the daemon running: everything installed is gone, with
+# Start at login's entry for this install and the app's id registration and
+# notification activator as the app writes them; the data folders stay.
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$appIdKey = "HKCU:\Software\Classes\AppUserModelId\$id"
+$activatorKey = 'HKCU:\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}'
+New-ItemProperty $run -Name 'Nushi daemon' -Value "`"$app\nushi.exe`" -login" -PropertyType String -Force | Out-Null
+New-Item -Force $appIdKey | Out-Null
+New-ItemProperty $appIdKey -Name DisplayName -Value 'Nushi' -PropertyType String -Force | Out-Null
+New-Item -Force "$activatorKey\LocalServer32" -Value "`"$app\nushi.exe`"" | Out-Null
 $code = Run-Setup (Join-Path $app 'unins000.exe') 'uninstall'
 if ($code -ne 0) { Fail "the uninstall exited $code" }
 Wait-Gone
 if ((Running 'nushid.exe').Count -ne 0) { Fail "the daemon still runs after the uninstall" }
 if (Test-Path $shortcut) { Fail "the shortcut is still there" }
 if (Test-Path $uninstallKey) { Fail "the uninstall entry is still there" }
+# The app's entries go once the files have (usPostUninstall).
+function Login-Entry { Get-ItemProperty $run -Name 'Nushi daemon' -ErrorAction SilentlyContinue }
+for ($i = 0; (Login-Entry) -or (Test-Path $appIdKey) -or (Test-Path $activatorKey); $i++) {
+    if ($i -ge 100) { break }
+    Start-Sleep -Milliseconds 100
+}
+if (Login-Entry) { Fail "Start at login's entry is still there" }
+if (Test-Path $appIdKey) { Fail "the AppUserModelID's registration is still there" }
+if (Test-Path $activatorKey) { Fail "the notifications' COM server is still there" }
 if (-not (Test-Path $kept)) { Fail "the uninstall removed the data folder's files" }
 if (-not (Test-Path (Join-Path $devData 'nushid.log'))) { Fail "the uninstall removed the daemon's data" }
 Write-Host "uninstalled, the data folder kept"
