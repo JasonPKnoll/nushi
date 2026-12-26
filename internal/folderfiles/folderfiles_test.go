@@ -160,7 +160,7 @@ func TestALinkIntoTheWalkIsRemembered(t *testing.T) {
 		}
 		for _, f := range files {
 			leads := "which the agent follows to " + filepath.Join(dir, ".agents", "skills")
-			if _, isLink := links[strings.TrimPrefix(f.Path, dir+"/")]; isLink != f.Link || f.Sum == nil ||
+			if _, isLink := links[filepath.ToSlash(strings.TrimPrefix(f.Path, dir+string(filepath.Separator)))]; isLink != f.Link || f.Sum == nil ||
 				(isLink && !strings.Contains(string(f.Text), leads)) {
 				t.Errorf("%s: %s is %q, a link %v, sum %x", name, f.Path, f.Text, f.Link, f.Sum)
 			}
