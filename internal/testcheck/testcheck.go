@@ -115,6 +115,18 @@ func Home(t *testing.T, dir string) {
 	}
 }
 
+// Abs is the sample path p, written as on Unix (/work/app), as an
+// absolute path of this system: itself on Unix, on Windows the same path
+// on the temp folder's drive (C:\work\app). A test's made-up folders,
+// which are never made, go through it where the code under test takes
+// only absolute ones.
+func Abs(p string) string {
+	if runtime.GOOS != "windows" {
+		return p
+	}
+	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(p)
+}
+
 // ModeBits says whether files keep Unix mode bits, which a test of a
 // file's mode checks only where they do: not on Windows, where Go makes a
 // file's mode up from its read-only attribute (0666 or 0444, a folder

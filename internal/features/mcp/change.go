@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/realpath"
 )
 
 // serverConfig is an MCP server's config, as the app sends it and the
@@ -220,7 +221,7 @@ func (s *Service) notify(folder, scope string) {
 	}
 	project := s.config.Project(folder)
 	s.changed(s.agent, func(f string) bool {
-		return f == folder || strings.HasPrefix(f, folder+"/") || s.config.Project(f) == project
+		return realpath.Under(f, folder) || s.config.Project(f) == project
 	})
 }
 
