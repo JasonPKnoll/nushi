@@ -232,12 +232,13 @@ cmd.exe parses batch arguments again. A `"`, `&` or `%` could end a quoted argum
 
 The daemon tracks descendants so cancellation can stop an entire command group. Tracking is best effort.
 
-- **Runs:** The first `procgroup.Bound` command puts the daemon in a job object. The job includes subsequent children by default.
+- **Runs:** The first `procgroup.Bound` command or agent start puts the daemon in a job object. The job includes subsequent children by default.
   - Its only limit, `JOB_OBJECT_LIMIT_BREAKAWAY_OK`, permits `CREATE_BREAKAWAY_FROM_JOB`. Otherwise Windows would deny those starts.
 - **Reads:** The completion port reports process creation and exit. Each new process handle uses `SYNCHRONIZE`, `PROCESS_TERMINATE` and `PROCESS_QUERY_LIMITED_INFORMATION`.
   - Holding the handle prevents PID reuse. Parent PID and start time identify the group. Each direct child of the daemon starts a group.
   - On each exit or kill, Nushi checks held handles for missed exits and closes handles for finished processes.
 - **Limits:** Cancellation stops the group, including descendants whose parents exited first and processes the port reports later. Normal command or daemon exit alone kills nothing.
+  - Stopping opencode stops its group the same way and waits for it to exit ([opencode's process](running-agents.md#opencodes-process)).
   - Unix helpers can escape with `setsid`. On Windows they need `CREATE_BREAKAWAY_FROM_JOB`.
 - **Not covered:** The port can lose creation messages. Nushi cannot track or cancel those processes and their descendants, or processes that break away.
 - **See:** [ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md).

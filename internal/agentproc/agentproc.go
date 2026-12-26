@@ -48,12 +48,14 @@ type Agent struct {
 // Start runs cmd, in its own process group, and speaks ACP over its stdin
 // and stdout; what the agent sends goes to client, and what happens to
 // log. On Windows an npm shim runs as node and its script
-// (batchfile.Guard).
+// (batchfile.Guard), and the agent starts in the daemon's tracked job
+// (tree_windows.go).
 func Start(cmd *exec.Cmd, client acp.Client, log *slog.Logger) (*Agent, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
 	batchfile.Guard(cmd)
+	track()
 	stderr := &stderrLines{log: log, waiting: true}
 	cmd.Stderr = stderr
 	calls := &callLog{}
@@ -118,10 +120,14 @@ func (a *Agent) Pid() int {
 	return a.cmd.Process.Pid
 }
 
-// Close kills the agent's process group.
+// Close kills the agent's process group; on Windows what is left of the
+// tree of one stopped by signal is ended after, as Stop ends it.
 func (a *Agent) Close() error {
 	a.stopped.Store(true)
-	return a.AgentConn.Close()
+	below := a.tree()
+	err := a.AgentConn.Close()
+	a.endTree(below, treeWait)
+	return err
 }
 
 // StopBySignal has Stop send the agent's process SIGTERM first, and close
@@ -131,13 +137,15 @@ func (a *Agent) Close() error {
 // once then and leaves the shell commands it was running, while a SIGTERM
 // cancels its turn and takes them with it (docs/facts/opencode.md). The
 // input stays open meanwhile so that its closing can't be what the agent
-// acts on.
+// acts on. Windows has no such signal: there the input closes at once,
+// and its tree is ended after (tree_windows.go).
 func (a *Agent) StopBySignal() { a.bySignal = true }
 
 // StopEnds says whether a clean stop of the agent (Stop, Close) ends p,
 // its own process or one below it, as it is now: one in its process
 // group, which the stop kills, or any for an agent stopped by signal,
-// whose SIGTERM takes what it runs (docs/facts/opencode.md). One that
+// whose SIGTERM takes what it runs (docs/facts/opencode.md), and whose
+// tree the stop ends on Windows (tree_windows.go). One that
 // leads a group of its own below another agent outlives the stop, as
 // Claude's and Ante's background commands do (ADR 0032, 0130). False for
 // an agent Connect made.
@@ -152,21 +160,53 @@ func (a *Agent) StopEnds(p model.Process) bool {
 // the end of the connection (claudeacp closes its sessions, their turns
 // cancelled, so they are recorded as ended), and once it has exited,
 // or after grace, it is killed. One stopped by signal (StopBySignal) is
-// sent SIGTERM and waited for before that, within the same grace.
+// sent SIGTERM and waited for before that, within the same grace; on
+// Windows what is left of its tree is ended after, and waited for within
+// what is left of grace, or treeWait at least.
 func (a *Agent) Stop(grace time.Duration) error {
 	a.stopped.Store(true)
-	ctx, cancel := context.WithTimeout(context.Background(), grace)
+	end := time.Now().Add(grace)
+	ctx, cancel := context.WithDeadline(context.Background(), end)
 	defer cancel()
+	below := a.tree()
 	if a.bySignal && a.cmd != nil && a.cmd.Process.Signal(syscall.SIGTERM) == nil {
 		select {
 		case <-a.Done():
 		case <-ctx.Done():
 		}
 	}
-	if err := a.Shutdown(ctx); err != nil && ctx.Err() == nil {
+	err := a.Shutdown(ctx)
+	a.endTree(below, max(time.Until(end), treeWait))
+	if err != nil && ctx.Err() == nil {
 		return err
 	}
 	return nil
+}
+
+// treeWait is how long a stop by signal waits, at least, for the tree it
+// ended to be gone (Stop, Close): an agent killed as grace ran out, or by
+// Close, has its tree killed only then, and on a busy machine a killed
+// process was seen to take most of a second to exit.
+const treeWait = 3 * time.Second
+
+// tree is the tree of an agent stopped by signal, found before its stop,
+// while its handle is held (Wait lets go of it as it exits); nothing for
+// another agent.
+func (a *Agent) tree() tree {
+	if !a.bySignal || a.cmd == nil {
+		return tree{}
+	}
+	return treeOf(a.cmd.Process)
+}
+
+// endTree ends what is left of below, waiting up to wait, and says so in
+// the log when it wasn't seen to end by then (a process left, or its exit
+// not yet told of): on Windows a process of it that holds a folder keeps
+// the folder from being removed.
+func (a *Agent) endTree(below tree, wait time.Duration) {
+	if !below.End(wait) {
+		a.log.Warn("the agent's tree wasn't seen to end at its stop", "waited", wait.Round(time.Millisecond))
+	}
 }
 
 // Initialize initializes the connection, and logs what the agent is and
