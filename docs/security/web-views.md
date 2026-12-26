@@ -224,12 +224,19 @@ The Windows runner uses WebView2, the Edge runtime, for file previews and Mermai
 
 ### Pages on Windows: leaving the page
 
-- **Limits:** The main frame stays on its file. Nushi cancels other navigations and opens HTTP and HTTPS in the default browser only when WebView2 reports `IsUserInitiated`.
-  - User actions include clicks and scripts within the browser's brief activation period. Scripts outside that period cannot open pages.
+The main frame stays on its file. As on the Mac, only one navigation or window per pointer press can leave the preview.
+
+- **Reads:** While a preview is open, a low-level mouse hook (`WH_MOUSE_LL`) on a thread of its own sees every mouse event on the desktop. `web_presses.cpp` keeps only the latest button press: its time, point and window's process.
+- **Limits:** Nushi cancels other navigations. It opens one in the default browser only when WebView2 reports `IsUserInitiated` and an untaken press is there.
+  - A press counts for 1 second, counted again from its release. Presses `SendInput` made count, as remote-control and assistive tools make them, unless a process of lower integrity made them.
+  - The press must hit the view's own windows inside its bounds, or a window of WebView2's browser process outside the app, such as its context menu.
+  - Leaving takes the press, so one click opens one tab. A later press anywhere replaces it. If Windows refuses the hook, nothing leaves.
   - Local paths and `file:` destinations must stay inside the folder. Nushi rejects hosts and UNC paths because SMB could send your NTLM credentials. Mail links use the mail app.
   - Nushi cancels downloads and denies all permissions, including camera, microphone, location and notifications. Web messages and host objects cannot reach the app.
-- **Not covered:** A single click can authorize several tabs during the activation period. Mac previews permit only one navigation per press.
-- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+- **Not covered:** Keys never count, so Enter on a focused link doesn't leave. The Mac counts Return, Enter and Space.
+  - A program of yours that sends input can make a press count. It could open the browser itself anyway.
+  - Windows removes a hook that's late without notice. The thread runs at time-critical priority, but if it happens, the next click opens nothing and sets the hook again.
+- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), `web_presses.cpp`.
 
 ### Page previews on the phone
 

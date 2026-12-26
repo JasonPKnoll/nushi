@@ -113,16 +113,21 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
     r.bottom = r.top + static_cast<LONG>(Int(*args, "height").value_or(0));
     view.controller->put_Bounds(r);
     view.controller->put_IsVisible(Arg<bool>(*args, "visible").value_or(true));
+    view.bounds = r;
     return result->Success();
   }
   if (method == "map") {
     auto host = Arg<std::string>(*args, "host");
     auto folder = Arg<std::string>(*args, "folder");
     if (!host || !folder) return result->Error("map", "Can't map a folder");
-    auto served = ServedFolder::Open(Wide(*host), Wide(*folder),
-                                     Arg<bool>(*args, "page").value_or(false));
+    bool page = Arg<bool>(*args, "page").value_or(false);
+    auto served = ServedFolder::Open(Wide(*host), Wide(*folder), page);
     if (!served || !Serve(view, std::move(served))) {
       return result->Error("map", "Can't map the folder");
+    }
+    if (page && !view.preview) {
+      view.preview = true;
+      presses_.Watch();
     }
     return result->Success();
   }
@@ -161,6 +166,7 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
   }
   if (method == "close") {
     view.closed = true;
+    if (view.preview) presses_.Unwatch();
     view.controller->Close();
     views_.erase(found);
     return result->Success();
@@ -277,6 +283,17 @@ bool WebViews::Allowed(int64_t id, const std::wstring& url) const {
   return PageOf(url) == found->second->page;
 }
 
+// Whether a press on the view (or its browser's menu) lets one
+// navigation or window leave it now, taking that press: IsUserInitiated
+// alone holds for every one within a click's activation window.
+bool WebViews::Pressed(int64_t id) {
+  auto found = views_.find(id);
+  if (found == views_.end() || !found->second->web) return false;
+  UINT32 browser = 0;
+  if (FAILED(found->second->web->get_BrowserProcessId(&browser))) return false;
+  return presses_.Take(browser, parent_, found->second->bounds);
+}
+
 void WebViews::Watch(int64_t id, ICoreWebView2* web) {
   EventRegistrationToken token;
   web->add_NavigationStarting(
@@ -296,7 +313,7 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             args->put_Cancel(TRUE);
             BOOL user = FALSE;
             args->get_IsUserInitiated(&user);
-            if (user) {
+            if (user && Pressed(id)) {
               Tell("leave", {{EncodableValue("id"), EncodableValue(id)},
                              {EncodableValue("url"),
                               EncodableValue(Narrow(url))}});
@@ -316,7 +333,7 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             LPWSTR s = nullptr;
             args->get_Uri(&s);
             std::wstring url = Take(s);
-            if (user) {
+            if (user && Pressed(id)) {
               Tell("leave", {{EncodableValue("id"), EncodableValue(id)},
                              {EncodableValue("url"),
                               EncodableValue(Narrow(url))}});

@@ -17,18 +17,19 @@
 #include <vector>
 
 #include "web_files.h"
+#include "web_presses.h"
 
 // The app's web views on Windows (ADR 0134): WebView2 controllers, each a
 // child window of the Flutter view placed over the widget that shows it
 // (`web_views_windows.dart` sends where), driven over the `nushi/webview`
 // channel. Each shows one page and stays on it: a navigation of its main
 // frame anywhere else is cancelled, and one the user started (a click on a
-// link, a new window) is sent back to the app, which opens it in the
-// default browser. They're in-private (nothing a page stores is kept, and
-// no site's cookie reaches it from another), a preview's documents have
-// opaque origins (web_files.h), they get no web messages or host objects
-// (nothing from a page reaches the app), download nothing and are refused
-// every permission.
+// link, a new window: one for each press, web_presses.h) is sent back to
+// the app, which opens it in the default browser. They're in-private
+// (nothing a page stores is kept, and no site's cookie reaches it from
+// another), a preview's documents have opaque origins (web_files.h), they
+// get no web messages or host objects (nothing from a page reaches the
+// app), download nothing and are refused every permission.
 class WebViews {
  public:
   // Answers `nushi/webview` on |messenger|; the views are |parent|'s
@@ -46,14 +47,17 @@ class WebViews {
 
   // One web view: its controller once made, the one page its main frame
   // may show (scheme, host and path: a query or an anchor of it stays
-  // too), the folder it serves, if any, and the request filters of every
-  // host it has served.
+  // too), the folder it serves, if any, the request filters of every
+  // host it has served, where it is in the parent (client pixels), and
+  // whether it's a preview's (presses are watched while one is open).
   struct View {
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
     Microsoft::WRL::ComPtr<ICoreWebView2> web;
     std::wstring page;
     std::unique_ptr<ServedFolder> folder;
     std::set<std::wstring> filtered;
+    RECT bounds{};
+    bool preview = false;
     bool closed = false;
   };
 
@@ -65,6 +69,7 @@ class WebViews {
   void Watch(int64_t id, ICoreWebView2* web);
   bool Serve(View& view, std::unique_ptr<ServedFolder> folder);
   bool Allowed(int64_t id, const std::wstring& url) const;
+  bool Pressed(int64_t id);
   void Tell(const std::string& method, flutter::EncodableMap args);
 
   HWND parent_;
@@ -74,6 +79,7 @@ class WebViews {
   bool environment_asked_ = false;
   std::vector<Ready> waiting_;
   std::map<int64_t, std::shared_ptr<View>> views_;
+  Presses presses_;
   // False once this is gone: WebView2's callbacks hold it, not |this|, as
   // the environment can finish being made after the window has closed.
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
