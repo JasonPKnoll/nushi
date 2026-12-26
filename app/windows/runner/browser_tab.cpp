@@ -184,6 +184,12 @@ void BrowserTab::Watch() {
             if (SUCCEEDED(args->QueryInterface(IID_PPV_ARGS(&args2)))) {
               args2->get_HttpStatusCode(&http);
             }
+            // A certificate refused ends the load as aborted: its own
+            // status says why.
+            if (Unanchored(tab->refused_.first) == Unanchored(tab->going_)) {
+              status = tab->refused_.second;
+            }
+            tab->refused_ = {};
             if (!ok && http == 0 &&
                 status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED &&
                 navigation == tab->flying_) {
@@ -233,6 +239,7 @@ void BrowserTab::Watch() {
           })
           .Get(),
       &token);
+  Refuse();
 }
 
 void BrowserTab::Navigation(ICoreWebView2NavigationStartingEventArgs* args) {

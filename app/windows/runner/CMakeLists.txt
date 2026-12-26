@@ -10,6 +10,7 @@ add_executable(${BINARY_NAME} WIN32
   "browser_rules.cpp"
   "browser_tab.cpp"
   "browser_tab_calls.cpp"
+  "browser_tab_limits.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "utils.cpp"

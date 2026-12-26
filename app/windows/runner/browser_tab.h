@@ -21,9 +21,11 @@
 // anywhere but keeps a site's page off this computer and the local network
 // (`browser_rules.h`), and tells the app (`browser_page_windows.dart`) where
 // its page is as loads commit. It loads nothing but http, https and a blank
-// page in its main frame, and no file anywhere. Its profile is its own
-// (`browser`) and kept, so a site's logins last, apart from the previews'
-// in-private one and from Edge's.
+// page in its main frame, and no file anywhere; it downloads nothing, is
+// refused every permission and any certificate WebView2 doesn't trust, and
+// answers no sign-in prompt. Its profile is its own (`browser`) and kept, so
+// a site's logins last, apart from the previews' in-private one and from
+// Edge's.
 class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
  public:
   using Result =
@@ -56,8 +58,10 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
  private:
   // Tells the app |method| of this tab.
   void Say(const std::string& method, flutter::EncodableMap args);
-  // Watches the page's moves and loads.
+  // Watches the page's moves and loads (`browser_tab.cpp`), and refuses
+  // what a tab refuses (`browser_tab_limits.cpp`).
   void Watch();
+  void Refuse();
   // Decides a main frame's navigation, and a request's.
   void Navigation(ICoreWebView2NavigationStartingEventArgs* args);
   void Requested(ICoreWebView2WebResourceRequestedEventArgs* args);
@@ -81,6 +85,8 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   std::wstring going_;
   // The address of the error page on screen, if one is.
   std::wstring failed_;
+  // The address a certificate was refused for, and why.
+  std::pair<std::wstring, COREWEBVIEW2_WEB_ERROR_STATUS> refused_;
 };
 
 #endif  // RUNNER_BROWSER_TAB_H_
