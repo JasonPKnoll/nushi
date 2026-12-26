@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -282,9 +283,13 @@ func TestWhatTheAppShowsIsOneAgentsAlone(t *testing.T) {
 // pins no version, while Codex keeps the ones it was run with.
 func TestClaudeAndCodexNeedOnlyTheirCLIs(t *testing.T) {
 	bin := t.TempDir()
+	exe := func(name string) string { return filepath.Join(bin, name) }
+	if runtime.GOOS == "windows" { // a program on PATH has its extension there; it is found, never run
+		exe = func(name string) string { return filepath.Join(bin, name+".exe") }
+	}
 	for _, p := range []string{"claude", "codex"} {
-		testcheck.Write(t, filepath.Join(bin, p), "#!/bin/sh\n")
-		testcheck.NoErr(t, os.Chmod(filepath.Join(bin, p), 0o700))
+		testcheck.Write(t, exe(p), "#!/bin/sh\n")
+		testcheck.NoErr(t, os.Chmod(exe(p), 0o700))
 	}
 	t.Setenv("PATH", bin)
 	var found []agents.Agent
@@ -296,7 +301,7 @@ func TestClaudeAndCodexNeedOnlyTheirCLIs(t *testing.T) {
 	}
 	svc := agents.New(found, func(context.Context, string, []string, string, ...string) ([]byte, error) { return nil, nil }, shellenv.Off(os.Environ()))
 	for _, name := range []string{"claude", "codex"} {
-		if r, err := svc.Run(name); err != nil || r.CLI != filepath.Join(bin, name) {
+		if r, err := svc.Run(name); err != nil || r.CLI != exe(name) {
 			t.Errorf("%s: %+v, %v", name, r, err)
 		}
 	}
