@@ -127,6 +127,15 @@ func Abs(p string) string {
 	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(p)
 }
 
+// PatternName is a folder name made of a glob's characters, x[1]*? on
+// Unix; Windows refuses * and ? in a name, so there it is x[1].
+func PatternName() string {
+	if runtime.GOOS == "windows" {
+		return "x[1]"
+	}
+	return "x[1]*?"
+}
+
 // ModeBits says whether files keep Unix mode bits, which a test of a
 // file's mode checks only where they do: not on Windows, where Go makes a
 // file's mode up from its read-only attribute (0666 or 0444, a folder
