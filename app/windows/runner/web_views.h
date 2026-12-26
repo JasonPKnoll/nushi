@@ -12,8 +12,11 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
+
+#include "web_files.h"
 
 // The app's web views on Windows (ADR 0134): WebView2 controllers, each a
 // child window of the Flutter view placed over the widget that shows it
@@ -41,12 +44,14 @@ class WebViews {
 
   // One web view: its controller once made, the one page its main frame
   // may show (scheme, host and path: a query or an anchor of it stays
-  // too), and the host its folder is served as, if any.
+  // too), the folder it serves, if any, and the request filters of every
+  // host it has served.
   struct View {
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
     Microsoft::WRL::ComPtr<ICoreWebView2> web;
     std::wstring page;
-    std::wstring host;
+    std::unique_ptr<ServedFolder> folder;
+    std::set<std::wstring> filtered;
     bool closed = false;
   };
 
@@ -56,6 +61,7 @@ class WebViews {
             Result result);
   void WithEnvironment(const std::wstring& folder, Ready ready);
   void Watch(int64_t id, ICoreWebView2* web);
+  bool Serve(View& view, std::unique_ptr<ServedFolder> folder);
   bool Allowed(int64_t id, const std::wstring& url) const;
   void Tell(const std::string& method, flutter::EncodableMap args);
 

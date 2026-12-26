@@ -118,23 +118,11 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
   if (method == "map") {
     auto host = Arg<std::string>(*args, "host");
     auto folder = Arg<std::string>(*args, "folder");
-    ComPtr<ICoreWebView2_3> web3;
-    if (!host || !folder || FAILED(view.web.As(&web3))) {
-      return result->Error("map", "Can't map a folder");
+    if (!host || !folder) return result->Error("map", "Can't map a folder");
+    auto served = ServedFolder::Open(Wide(*host), Wide(*folder));
+    if (!served || !Serve(view, std::move(served))) {
+      return result->Error("map", "Can't map the folder");
     }
-    // One folder a view: the previous root's host goes, or a page under
-    // the new root could still frame the old one's files.
-    std::wstring wide_host = Wide(*host);
-    if (!view.host.empty()) {
-      web3->ClearVirtualHostNameToFolderMapping(view.host.c_str());
-      view.host.clear();
-    }
-    web3->ClearVirtualHostNameToFolderMapping(wide_host.c_str());
-    HRESULT hr = web3->SetVirtualHostNameToFolderMapping(
-        wide_host.c_str(), Wide(*folder).c_str(),
-        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
-    if (FAILED(hr)) return result->Error("map", "Can't map the folder");
-    view.host = wide_host;
     return result->Success();
   }
   if (method == "load") {
@@ -354,6 +342,31 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
           })
           .Get(),
       &token);
+  // The served folder's requests, answered here, never sent out: a host
+  // no longer served (a request begun before the view's folder changed)
+  // gets a 404.
+  web->add_WebResourceRequested(
+      Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+          [this, id, alive = alive_](
+              ICoreWebView2*,
+              ICoreWebView2WebResourceRequestedEventArgs* args) {
+            if (!*alive || !environment_) return S_OK;
+            ComPtr<ICoreWebView2WebResourceRequest> request;
+            LPWSTR s = nullptr;
+            if (SUCCEEDED(args->get_Request(&request))) request->get_Uri(&s);
+            std::wstring uri = Take(s);
+            auto found = views_.find(id);
+            const ServedFolder* folder =
+                found == views_.end() ? nullptr : found->second->folder.get();
+            if (folder && folder->Serves(uri)) {
+              folder->Answer(environment_.Get(), args);
+            } else {
+              Refuse(environment_.Get(), args);
+            }
+            return S_OK;
+          })
+          .Get(),
+      &token);
   web->add_PermissionRequested(
       Callback<ICoreWebView2PermissionRequestedEventHandler>(
           [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) {
@@ -373,6 +386,29 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             .Get(),
         &token);
   }
+}
+
+// Serves |folder| in |view| in place of the folder it served: one folder a
+// view, or a page under the new one could still frame the old one's files.
+// An old host's filter stays, so a request for it is refused here rather
+// than sent out.
+bool WebViews::Serve(View& view, std::unique_ptr<ServedFolder> folder) {
+  std::wstring filter = folder->Filter();
+  if (!view.filtered.count(filter)) {
+    // Every request for the host: a frame's, a worker's, any kind's.
+    ComPtr<ICoreWebView2_22> web22;
+    HRESULT hr =
+        SUCCEEDED(view.web.As(&web22))
+            ? web22->AddWebResourceRequestedFilterWithRequestSourceKinds(
+                  filter.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                  COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL)
+            : view.web->AddWebResourceRequestedFilter(
+                  filter.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+    if (FAILED(hr)) return false;
+    view.filtered.insert(filter);
+  }
+  view.folder = std::move(folder);
+  return true;
 }
 
 void WebViews::Tell(const std::string& method, EncodableMap args) {

@@ -28,3 +28,5 @@ ADR 0125 got the app running on Windows with most capabilities off: each a stand
 - `package:win32`'s COM bindings: a large dependency for the five methods the checker needs.
 
 **Amendment (2026-11-20):** `AppInstall.canStop`, named under Consequences, is gone: with the stop event every platform stops its daemon, so it answered true everywhere, and Restart daemon now shows wherever the app has a packaged daemon (`restartsDaemon`; [ADR 0125](0125-the-app-runs-on-windows.md)'s amendment).
+
+**Amendment (2026-12-27):** a preview's root is no longer mapped with `SetVirtualHostNameToFolderMapping`: the runner serves it itself on the same host, a file only by its type to the kind of request that type is for, never to the page's fetch or XHR ([ADR 0179](0179-windows-previews-limits-as-on-the-mac.md)).

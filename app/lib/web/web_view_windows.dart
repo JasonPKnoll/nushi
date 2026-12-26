@@ -60,7 +60,10 @@ final class WebView2 {
   // ignore: use_to_and_as_if_applicable, a view of it, not a conversion
   Widget view() => _Place(this);
 
-  /// Serves [folder]'s files as `https://<host>/`, and none outside it.
+  /// Serves [folder]'s files as `https://<host>/` (the runner's
+  /// `web_files.cpp`), and none outside it: a file of a type it knows,
+  /// inside [folder] once links are followed, only to the kind of request
+  /// its type is for (a style to a stylesheet), never to fetch or XHR.
   Future<void> map(String host, String folder) =>
       _call('map', {'host': host, 'folder': folder});
 
