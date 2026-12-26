@@ -27,7 +27,7 @@ func TestChatsCloseBeforeTheSocket(t *testing.T) {
 			_ = c.Close()
 		}
 	})
-	if why != "SIGTERM" || !errors.Is(err, http.ErrServerClosed) {
+	if why != signalName(syscall.SIGTERM) || !errors.Is(err, http.ErrServerClosed) {
 		t.Errorf("serve = %q, %v", why, err)
 	}
 	if !answered {
