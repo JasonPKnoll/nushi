@@ -1,17 +1,19 @@
 name: Release
 
 # Publishing a GitHub release (Draft a new release, a new tag vX.Y.Z on main, Publish) builds that tag, attaches
-# Nushi-X.Y.Z.zip, the Linux app's nushi-X.Y.Z-linux-{amd64,arm64}.tar.gz, the relays' tarballs (the web app built in, ADR 0113) and a
+# Nushi-X.Y.Z.zip, the Linux app's nushi-X.Y.Z-linux-{amd64,arm64}.tar.gz, the Windows app's installer
+# (nushi-X.Y.Z-windows-amd64-setup.exe, ADR 0177), the relays' tarballs (the web app built in, ADR 0113) and a
 # .sha256 for each to the release, and updates the casks in afrase/homebrew-tap (ADR 0055). A draft triggers nothing
 # until it is published. Run it by hand to rebuild an existing release's files. The app (macOS), the Linux app (on each
-# architecture: Flutter doesn't cross-build), the relays (Linux, with the web app) build in parallel jobs, beside the
-# check; publish attaches them once all are built and the commit is checked, then casks writes the casks, undraft
+# architecture: Flutter doesn't cross-build), the Windows installer, the relays (Linux, with the web app) build in
+# parallel jobs, beside the check; publish attaches them once all are built and the commit is checked, then casks writes the casks, undraft
 # makes the release public and tap pushes them (docs/security/updates-and-releases.md says what runs with which
 # token, and how the sign job signs the app on a runner of its own). A published
 # release is a draft while it builds (draft makes it one at once, undraft public again once its files and casks are
 # there), so neither the update check nor the casks offer it without its files; one whose run fails stays a draft
-# (withdraw makes sure). CI builds, installs and starts the Linux app, and builds the relays with the web app, with
-# the same steps (tools/release.sh's linux and relay parts) on every push, since this can't run before a release.
+# (withdraw makes sure). CI builds, installs and starts the Linux app, builds, installs and uninstalls the Windows
+# installer, and builds the relays with the web app, with the same steps (tools/release.sh's linux, windows and relay
+# parts) on every push, since this can't run before a release.
 # Actions are pinned by commit, as in CI.
 # Each job that runs steps has a timeout, as CI's do: two to three times its longest recent run (2026-10-29), room
 # for a cold cache.
@@ -263,6 +265,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The Windows app's installer (ADR 0177): tools/release.sh's windows part, the release bundle with nushid.exe made
+  # into an installer by Inno Setup, which the image has; CI's windows-app job builds and tries it the same way.
+  # Unmeasured yet: 40, as CI's.
+  windows:
+    name: Build the Windows installer
+    needs: tag
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.tag.outputs.sha }}
+      VERSION: ${{ needs.tag.outputs.version }}
+    steps:
+      # The scripts and the files the installer carries as committed, not with CRLF line ends.
+      - run: git config --global core.autocrlf false
+      # Full history: the build number is the commit count.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The Flutter action unpacks its download with unzip, which the image's bash lacks, as in CI.
+      - name: unzip for the Flutter action
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.NUSHI_FLUTTER_VERSION }}
+          cache: true
+      # mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock, as CI's windows-app job
+      # keeps it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/AppData/Local/nushi-build/mermaid
+          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - shell: bash
+        run: tools/release.sh "$VERSION" windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
   relay:
     name: Build the relays with the web app (Linux)
     needs: tag
@@ -312,11 +363,11 @@ jobs:
   # code of the tag's but this file: its steps are this file's and pinned actions.
   publish:
     name: Attach the files
-    needs: [tag, ci, app, sign, linux, relay]
+    needs: [tag, ci, app, sign, linux, windows, relay]
     # The ci job is skipped when CI already passed on the commit; anything else must have succeeded.
     if: >-
       !cancelled() && needs.tag.result == 'success' && needs.app.result == 'success' && needs.sign.result == 'success' &&
-      needs.linux.result == 'success' && needs.relay.result == 'success' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' && needs.relay.result == 'success' &&
       (needs.ci.result == 'success' || needs.ci.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -344,7 +395,7 @@ jobs:
   # out: its one step is this file's.
   withdraw:
     name: Keep the release a draft
-    needs: [draft, tag, ci, app, sign, linux, relay, publish, casks, undraft]
+    needs: [draft, tag, ci, app, sign, linux, windows, relay, publish, casks, undraft]
     # A job GitHub itself cancels (no runner in time) fails nothing and cancels no run: its result says so.
     if: >-
       always() && github.event_name == 'release' &&

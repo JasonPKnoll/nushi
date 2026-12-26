@@ -10,14 +10,14 @@
 # architecture as the release builds it (tools/release.sh's linux part, on the oldest Ubuntu it supports, for the glibc
 # it needs), installed and started on a virtual display (tools/linux-smoke.sh), with the runner's channels tested for
 # real on amd64 (tools/linux-channels.sh); Windows for the daemon's Windows-only tests and the Windows app's build
-# (its C++ runner compiled, ADR 0125). tools/test-shards says which app test files are whose and splits the Linux set by
-# app/test/timings.tsv, slowest first (ADR 0129). The ACP library,
-# github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
+# (its C++ runner compiled, ADR 0125), packaged as its installer and that installed and uninstalled (ADR 0177).
+# tools/test-shards says which app test files are whose and splits the Linux set by app/test/timings.tsv, slowest
+# first (ADR 0129). The ACP library, github.com/afrase/acp-go, has its own CI. Actions are pinned by commit.
 #
 # Every push and pull request also runs the twins check (make twins, tools/twins) on Linux, in seconds.
 #
 # A push or a pull request runs only the jobs its change can affect (the changes job, tools/ci-changes.sh): a docs-only
-# change none, a Go-only one all but the goldens job and the Windows app's build, an app-only one all but Go's five
+# change none, a Go-only one all but the goldens job, an app-only one all but Go's five
 # jobs; the Mac app's build runs only for what it reads (app/macos, the app's plugins, cmd/, and what runs everything).
 # Anything else, and any path it can't place, runs everything; the release counts only a run that skipped nothing but
 # the Mac app's build, which it does itself (release.yml).
@@ -597,20 +597,33 @@ jobs:
           go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
           go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake|TestStopForSetup' ./cmd/nushid
 
-  # The Windows app built (ADR 0125), build only: CI's one compile of its C++ runner (WebView2's host, ADR 0134),
-  # whose first build fetches WebView2's pinned SDK. Nothing of it runs here. Unmeasured yet: 30, as the Linux
-  # package's cold build.
+  # The Windows app built and packaged as the release's windows job does (ADR 0125, 0177): its installer, made by
+  # tools/release.sh's windows part (the release bundle with nushid.exe, checked by tools/check-bundle.sh, then
+  # Inno Setup, which the image has), which is CI's one compile of its C++ runner (WebView2's host, ADR 0134,
+  # whose first build fetches WebView2's pinned SDK). Then installed for the runner's account, upgraded with its
+  # daemon running and uninstalled (tools/windows-installer-smoke.ps1), and kept as an artifact to try. The app
+  # itself doesn't run here. It runs on any change to code, as the Linux package's job does: it's the one job that
+  # packages nushid.exe and runs its -stop-for-setup against nushi.iss end to end. Unmeasured yet: 40, the Linux
+  # package's cold build's 30 and the installer's steps.
   windows-app:
     name: App build (Windows)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
+      # The tests' fixtures, and the files the installer carries, as committed, not with CRLF line ends.
+      - run: git config --global core.autocrlf false
+      # Full history: the build number is the commit count.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
+      - *setup-go
+      - *go-platform
+      - *restore-go-build
+      - *cache-go-build
       # The Flutter action unpacks its download with unzip, which the image's bash lacks: needed whenever its
       # cache is empty.
       - name: unzip for the Flutter action
@@ -620,8 +633,34 @@ jobs:
       - *restore-flutter
       - *restore-pub
       - *flutter
-      - working-directory: app
-        run: flutter build windows
+      # mermaid.min.js (5.4 MB from a CDN, checked against mermaid.lock), kept per lock; the release's windows job
+      # reads what main's runs keep.
+      - if: ${{ env.WRITE_CACHE != 'true' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &mermaid-windows
+          path: ~/AppData/Local/nushi-build/mermaid
+          key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
+      - if: ${{ env.WRITE_CACHE == 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *mermaid-windows
+      - shell: bash
+        run: tools/release.sh 0.0.0-ci windows
+      - run: pwsh tools/windows-installer-smoke.ps1 dist/nushi-0.0.0-ci-windows-amd64-setup.exe
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: dist/nushi-0.0.0-ci-windows-amd64-setup.exe
+          if-no-files-found: ignore
+          retention-days: 7
+      # Inno Setup's logs of the smoke test's runs, to read when it fails.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-setup-logs
+          path: ${{ runner.temp }}/setup-logs/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
   # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.

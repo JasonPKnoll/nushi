@@ -14,7 +14,7 @@ Publishing a release runs the tagged commit's `.github/workflows/release.yml`. T
 
 - **Runs:**
   - `tag` reads the commit and CI results. If no complete passing run exists, `ci` calls the CI workflow on that commit for the checks in `make check`.
-  - `app`, `linux` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
+  - `app`, `linux`, `windows` and `relay` build the tagged code with `tools/release.sh`. `publish` attaches artifacts for both manual and published runs.
   - Only release events run `draft`, `undraft` and `withdraw`. `draft` checks the latest release and newest beta before hiding the release during builds. It leaves existing public releases with files visible.
   - After cask generation, `undraft` republishes before the tap update. Its workflow token prevents another release run.
   - On failure or cancellation before publication completes, `withdraw` keeps the release in draft unless `draft` left it public.

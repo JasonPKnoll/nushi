@@ -134,7 +134,7 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 - macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
 - Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
-- Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125).
+- Windows builds the daemon and runs selected tests. Go and app changes also build the installer with `tools/release.sh 0.0.0-ci windows`, which compiles the C++ runner with the pinned WebView2 SDK (ADR 0125). `tools/windows-installer-smoke.ps1` then installs it for the runner's account, upgrades it and uninstalls it with a daemon running, without launching the app (ADR 0177). The job keeps the installer as the `windows-installer` artifact.
 
 ### CI caches
 
@@ -202,7 +202,7 @@ Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR
 
 Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
 
-To build the installer as the release does, install Inno Setup 6 and run `tools/release.sh X.Y.Z windows` in Git Bash (ADR 0177). It writes `dist/nushi-X.Y.Z-windows-amd64-setup.exe`. Set `ISCC` if `ISCC.exe` isn't in `C:\Program Files (x86)\Inno Setup 6`. Installing it changes your Start menu and Apps.
+To build the installer as the release does, install Inno Setup 6 and run `tools/release.sh X.Y.Z windows` in Git Bash (ADR 0177). It writes `dist/nushi-X.Y.Z-windows-amd64-setup.exe`. Set `ISCC` if `ISCC.exe` isn't in `C:\Program Files (x86)\Inno Setup 6`. Installing it changes your Start menu and Apps; CI's `tools/windows-installer-smoke.ps1` refuses to run off CI for that reason.
 
 From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart`. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
 
@@ -223,7 +223,7 @@ The lead architect releases from `main` after CI passes. Agents working on a bri
 Publishing `vX.Y.Z` runs `.github/workflows/release.yml` (ADR 0055, about five minutes).
 
 1. `draft` hides the release until its files and casks are ready.
-2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
+2. Parallel jobs build the Mac app, Linux packages (`nushi-X.Y.Z-linux-<arch>.tar.gz`), the Windows installer (`nushi-X.Y.Z-windows-amd64-setup.exe`, ADR 0177) and relays with the web app (ADR 0113). Ubuntu 22.04 builds each architecture natively since Flutter cannot cross-build. Run `tools/release.sh X.Y.Z <part>` for one part. Without a part, the script writes local builds to `dist/`.
 3. The workflow requires successful CI for the commit. Only the Mac package job may be absent because the release builds it again. A pull request run qualifies if it targets `main` and the commit contains the current base. Otherwise the workflow runs full CI.
 4. A separate job signs the app. The workflow attaches files and writes casks before `undraft` restores publication. Prereleases retain their status. The tap update uses `packaging/homebrew/nushi.rb`, `afrase/homebrew-tap` and `HOMEBREW_TAP_TOKEN`.
 
@@ -336,6 +336,8 @@ SQLite brings `modernc.org/libc`, `mathutil`, `memory`, `github.com/dustin/go-hu
 ### Build tools
 
 `tools/lint/go.mod` pins golangci-lint 2.15.0 and govulncheck 1.10.0 for `bin/`. The build runs buf 1.75.0 through `go run`. All Dart packages use `very_good_analysis` 11.0.0. Only `make web-cut` needs HarfBuzz’s `hb-subset` on `PATH`. CI pins actions by commit.
+
+The Windows installer uses Inno Setup 6, which GitHub's Windows images include (ADR 0177). Nothing downloads it.
 
 Windows uses `Microsoft.Web.WebView2` 1.0.4258.31 (Microsoft, BSD-3-Clause, ADR 0134). `app/windows/runner/CMakeLists.txt` downloads the SDK headers and static loader from NuGet into the build folder. Update the version and `.nupkg` SHA-256 together. Keep the SDK out of Git. Windows supplies the runtime.
 
