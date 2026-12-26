@@ -74,6 +74,10 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   // Whether the page may reach the local network: the one on screen, and
   // the one its main frame is going to, if any.
   bool TopReaches() const;
+  // Whether a site's page left the tab for a page that may reach the
+  // local network a moment ago (`browser_requests.h`): its last requests
+  // come after the page it left for committed.
+  bool Leaving() const;
   // Tells the app the page's title and what Back and Forward can do.
   void Moved();
   void Snapshot(Result result);
@@ -86,6 +90,9 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   browser::NavigationSource source_;
   // The hosts let reach the local network (`localNetworkSites`).
   std::set<std::wstring> allowed_;
+  // When a page that may reach the local network committed after one that
+  // may not (GetTickCount64's), or 0.
+  ULONGLONG left_ = 0;
   // The main frame's navigation let go last, and its address, for its
   // failure's.
   UINT64 flying_ = 0;

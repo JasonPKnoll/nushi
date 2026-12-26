@@ -3,6 +3,7 @@
 #include <optional>
 #include <utility>
 
+#include "browser_requests.h"
 #include "browser_strings.h"
 
 using Microsoft::WRL::Callback;
@@ -12,6 +13,24 @@ namespace {
 
 using flutter::EncodableMap;
 using flutter::EncodableValue;
+
+// How long a site's page left for a local one may still send requests: its
+// pagehide's came within 50 ms of the local page's commit, its shared
+// worker's within 100 ms, and one sent after a pagehide's 1.5 s of work
+// came never (a probe of WebView2 159, 2026-12-27).
+constexpr ULONGLONG kLeaving = 2000;
+
+// The value of a request's header |name|, or ''.
+std::wstring HeaderOf(ICoreWebView2HttpRequestHeaders* headers,
+                      const wchar_t* name) {
+  BOOL has = FALSE;
+  LPWSTR value = nullptr;
+  if (FAILED(headers->Contains(name, &has)) || !has ||
+      FAILED(headers->GetHeader(name, &value))) {
+    return std::wstring();
+  }
+  return strings::Take(value);
+}
 
 // The address an event's |args| name.
 template <typename A>
@@ -138,7 +157,13 @@ void BrowserTab::Watch() {
             }
             tab->failed_.clear();
             std::wstring url = SourceOf(sender);
+            std::wstring before = tab->source_.page();
             tab->source_.Committed(url);
+            if (!before.empty() &&
+                !browser::ReachesLocal(before, tab->allowed_) &&
+                browser::ReachesLocal(tab->source_.page(), tab->allowed_)) {
+              tab->left_ = GetTickCount64();
+            }
             tab->Say("committed",
                      {{EncodableValue("url"),
                        EncodableValue(strings::Narrow(url))}});
@@ -290,18 +315,40 @@ void BrowserTab::Navigation(ICoreWebView2NavigationStartingEventArgs* args) {
   }
 }
 
+bool BrowserTab::Leaving() const {
+  return left_ != 0 && GetTickCount64() - left_ < kLeaving;
+}
+
 void BrowserTab::Requested(ICoreWebView2WebResourceRequestedEventArgs* args) {
+  // A request whose address or headers can't be read is refused.
   ComPtr<ICoreWebView2WebResourceRequest> request;
-  if (FAILED(args->get_Request(&request))) return;
-  std::wstring url = UriOf(request.Get());
+  std::wstring url;
+  if (SUCCEEDED(args->get_Request(&request))) url = UriOf(request.Get());
   auto a = browser::Parse(url);
-  if (!a || !browser::IsLocalNetwork(a->host) || TopReaches()) return;
-  // The main frame's own load: its navigation's rule let it go.
+  if (a && !browser::IsLocalNetwork(a->host)) return;
   COREWEBVIEW2_WEB_RESOURCE_CONTEXT context;
-  if (SUCCEEDED(args->get_ResourceContext(&context)) &&
-      context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT &&
-      Unanchored(url) == Unanchored(source_.flight())) {
-    return;
+  ComPtr<ICoreWebView2WebResourceRequestedEventArgs2> args2;
+  COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS kind;
+  ComPtr<ICoreWebView2HttpRequestHeaders> headers;
+  if (a && SUCCEEDED(args->get_ResourceContext(&context)) &&
+      SUCCEEDED(args->QueryInterface(IID_PPV_ARGS(&args2))) &&
+      SUCCEEDED(args2->get_RequestedSourceKind(&kind)) &&
+      SUCCEEDED(request->get_Headers(&headers))) {
+    // The main frame's own load: its navigation's rule let it go.
+    if (context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT &&
+        Unanchored(url) == Unanchored(source_.flight())) {
+      return;
+    }
+    browser::LocalRequest local;
+    local.url = url;
+    local.sender = browser::SenderOf(HeaderOf(headers.Get(), L"Origin"),
+                                     HeaderOf(headers.Get(), L"Referer"));
+    local.worker =
+        kind != COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_DOCUMENT;
+    if (browser::LetsRequest(local, source_.page(), TopReaches(), Leaving(),
+                             allowed_)) {
+      return;
+    }
   }
   ComPtr<ICoreWebView2WebResourceResponse> response;
   if (SUCCEEDED(env_->CreateWebResourceResponse(nullptr, 403, L"Blocked",

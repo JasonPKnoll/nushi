@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "browser_requests.cpp"
   "browser_rules.cpp"
   "browser_tab.cpp"
   "browser_tab_calls.cpp"
