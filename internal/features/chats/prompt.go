@@ -357,7 +357,7 @@ func (c *chat) blocks(m model.Message) []acp.ContentBlock {
 			name = path
 		}
 		prompt = append(prompt, acp.ContentBlock{Type: "resource_link", ResourceLink: &acp.ResourceLink{
-			Name: name, URI: (&url.URL{Scheme: "file", Path: path}).String()}})
+			Name: name, URI: fileURI(path)}})
 	}
 	for _, img := range m.Images {
 		prompt = append(prompt, acp.ContentBlock{Type: "image", Image: &acp.ImageContent{
@@ -592,4 +592,15 @@ func tokens(n *uint64) int64 {
 		return 0
 	}
 	return int64(*n) //nolint:gosec // token counts, far below the limits
+}
+
+// fileURI is the file: URL of the absolute path, as RFC 8089 writes it:
+// on Windows the drive's path after a slash, with forward slashes
+// (file:///C:/work/a.go), not the path's own backslashes.
+func fileURI(path string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
