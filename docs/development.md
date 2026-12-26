@@ -181,7 +181,7 @@ On Mac, `orb create arch nushi-linux` creates an OrbStack machine. Copy the file
 
 ### Windows
 
-For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). The full suite assumes Unix paths, permissions and signals. The Windows job builds the daemon and runs these tests.
+For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). Much of the rest of the suite still assumes Unix: fake agent CLIs written as shell scripts, Unix sample paths and modes (issue #56). The Windows job builds the daemon and runs these tests.
 
 - `GOOS=windows CGO_ENABLED=0 go build ./...`
 - `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave`

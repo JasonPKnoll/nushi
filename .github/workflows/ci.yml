@@ -560,13 +560,13 @@ jobs:
     # The Windows-only tests run on Windows itself (ADR 0124): the processes' job objects and handles, the data
     # folder's DACL, the app's stop event (ADR 0134), batch-file shims, locks, logs, the shell's environment,
     # Claude's history, the keychain (Credential Manager), proxies (WinHTTP's) and a file viewer's save there; every
-    # package's tests build there too, but the rest assume Unix. The daemon is built as the app runs it.
-    # Unmeasured yet: 20 until it has run.
+    # package's tests build there too, and those whose tests pass there run (#56); the rest still assume Unix. The
+    # daemon is built as the app runs it. Unmeasured yet: 30 until it has run, for the forty packages that joined.
     name: Go on Windows
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # gofmt and the tests' fixtures want the files as committed, not with CRLF line ends.
       - run: git config --global core.autocrlf false
