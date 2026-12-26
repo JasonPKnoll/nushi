@@ -11,6 +11,7 @@ add_executable(${BINARY_NAME} WIN32
   "app_identity.cpp"
   "flutter_window.cpp"
   "main.cpp"
+  "toast_clicks.cpp"
   "toasts.cpp"
   "utils.cpp"
   "web_views.cpp"

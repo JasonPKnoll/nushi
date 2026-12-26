@@ -384,7 +384,22 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Not covered:** Windows keeps toasts in the notification centre, and may show them on the lock screen if your settings allow it.
 - **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/alerts.cpp`, `app/lib/alerts/toast_xml.dart`.
 
+### Clicks on Windows toasts
+
+- **Writes:** At every start, the runner sets `CustomActivator` under the app's [AppUserModelID](#the-windows-apps-appusermodelid) key. For the installed id, it also sets this key's default to the quoted path of `nushi.exe`.
+
+  ```
+  HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}\LocalServer32
+  ```
+
+- **Runs:** On a click while Nushi isn't running, Windows starts that `nushi.exe` through COM. A `NUSHI_DATA` run registers no `LocalServer32`, so nothing starts.
+  - COM adds `-Embedding` to the command line, which the app ignores. The working folder is the one COM chooses, not `nushi.exe`'s, and the daemon the app starts inherits it.
+- **Limits:** The class only takes a toast's `launch`, a chat's id. It opens that chat or Settings › Remote access and brings the window up. Arguments over 256 characters are dropped.
+  - Nushi registers the class only while it runs.
+- **Not covered:** Any program of yours can send the class a click, or point `LocalServer32` at another program for Windows to start on a click.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/toast_clicks.cpp`, `app/windows/runner/app_identity.cpp`.
+
 ### Not on Windows yet
 
-- **Limits:** Start at login has no effect yet. A notification's click opens nothing yet, and the taskbar shows no badge. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
+- **Limits:** Start at login has no effect yet, and the taskbar shows no badge. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).

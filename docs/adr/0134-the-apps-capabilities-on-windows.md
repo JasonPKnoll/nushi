@@ -29,4 +29,4 @@ ADR 0125 got the app running on Windows with most capabilities off: each a stand
 
 **Amendment (2026-11-20):** `AppInstall.canStop`, named under Consequences, is gone: with the stop event every platform stops its daemon, so it answered true everywhere, and Restart daemon now shows wherever the app has a packaged daemon (`restartsDaemon`; [ADR 0125](0125-the-app-runs-on-windows.md)'s amendment).
 
-**Amendment (2026-12-27):** Windows has notifications: toasts, from a host in the runner as WebView2's is ([ADR 0178](0178-notifications-on-windows-are-toasts.md)).
+**Amendment (2026-12-27):** Windows has notifications: toasts, from a host in the runner as WebView2's is ([ADR 0178](0178-notifications-on-windows-are-toasts.md)). A click brings the window up from the runner, not through `AppWindow.present`, as a click that starts Nushi comes before the app runs; the runner does as `present` does, the taskbar button flashing when Windows refuses the foreground.

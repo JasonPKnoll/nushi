@@ -12,8 +12,9 @@ const _channel = MethodChannel('nushi/alerts');
 /// (`toast_xml.dart`). A toast is named by a tag (its id's) in a group
 /// (its chat's), the pair Windows replaces one by, so one posted with the
 /// same id takes the place of the one before, and a chat's are taken back
-/// together. Windows asks no permission: the user turns an app's toasts
-/// off in its settings, which Settings › General then says.
+/// together; a click opens its chat (the toast's launch). Windows asks no
+/// permission: the user turns an app's toasts off in its settings, which
+/// Settings › General then says.
 class WindowsAlertCenter implements AlertCenter {
   /// Opening Windows's settings through [start] ([startOutside], which a
   /// test fakes).
@@ -64,6 +65,22 @@ class WindowsAlertCenter implements AlertCenter {
   Future<void> openSettings() =>
       start(systemProgram('explorer.exe'), ['ms-settings:notifications']);
 
+  /// A click on a toast comes from the runner as "open" with its chat,
+  /// once the app says it listens; a click that started Nushi waited for
+  /// that. The runner brings the window to the front itself, while
+  /// Windows lets the clicked app take it.
   @override
-  void onOpen(void Function(String chat)? open) {}
+  void onOpen(void Function(String chat)? open) {
+    _channel.setMethodCallHandler(
+      open == null
+          ? null
+          : (call) async {
+              if (call.method == 'open' && call.arguments is String) {
+                open(call.arguments as String);
+              }
+              return null;
+            },
+    );
+    _channel.invokeMethod<void>('listen', open != null).ignore();
+  }
 }

@@ -27,6 +27,21 @@ std::wstring Wide(const std::string& s) {
   return out;
 }
 
+// |s| as UTF-8.
+std::string Narrow(const std::wstring& s) {
+  if (s.empty()) return std::string();
+  int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()),
+                              nullptr, 0, nullptr, nullptr);
+  std::string out(n, '\0');
+  WideCharToMultiByte(CP_UTF8, 0, s.data(), static_cast<int>(s.size()),
+                      out.data(), n, nullptr, nullptr);
+  return out;
+}
+
+// The longest click argument the app is sent: a chat's id is far shorter,
+// and any program of the user's can send a click.
+constexpr size_t kArgumentLimit = 256;
+
 // The string argument |key| of |args|.
 std::optional<std::wstring> Text(const EncodableMap& args, const char* key) {
   auto it = args.find(EncodableValue(key));
@@ -44,8 +59,9 @@ void Failed(flutter::MethodResult<EncodableValue>& result, HRESULT hr) {
 
 }  // namespace
 
-Alerts::Alerts(flutter::BinaryMessenger* messenger)
-    : channel_(std::make_unique<flutter::MethodChannel<EncodableValue>>(
+Alerts::Alerts(flutter::BinaryMessenger* messenger, HWND window)
+    : window_(window),
+      channel_(std::make_unique<flutter::MethodChannel<EncodableValue>>(
           messenger, "nushi/alerts",
           &flutter::StandardMethodCodec::GetInstance())),
       toasts_(NushiIdentity().id) {
@@ -53,9 +69,15 @@ Alerts::Alerts(flutter::BinaryMessenger* messenger)
       [this](const flutter::MethodCall<EncodableValue>& call, Result result) {
         Handle(call, std::move(result));
       });
+  clicks_ = std::make_unique<ToastClicks>(
+      NushiIdentity().activator,
+      [this](const std::wstring& arguments) { Clicked(arguments); });
 }
 
-Alerts::~Alerts() { channel_->SetMethodCallHandler(nullptr); }
+Alerts::~Alerts() {
+  clicks_ = nullptr;
+  channel_->SetMethodCallHandler(nullptr);
+}
 
 void Alerts::Handle(const flutter::MethodCall<EncodableValue>& call,
                     Result result) {
@@ -82,6 +104,11 @@ void Alerts::Handle(const flutter::MethodCall<EncodableValue>& call,
     const auto* group = std::get_if<std::string>(args);
     if (group == nullptr) return result->Error("bad-args", "No group");
     hr = toasts_.Clear(Wide(*group));
+  } else if (method == "listen") {
+    const auto* on = std::get_if<bool>(args);
+    if (on == nullptr) return result->Error("bad-args", "No switch");
+    Listen(*on);
+    return result->Success();
   } else if (method == "status") {
     std::optional<bool> allowed = toasts_.Allowed();
     if (!allowed) return result->Success();
@@ -91,4 +118,38 @@ void Alerts::Handle(const flutter::MethodCall<EncodableValue>& call,
   }
   if (FAILED(hr)) return Failed(*result, hr);
   result->Success();
+}
+
+// The app listens for clicks (|on|) or stops: a click that waited for it
+// is sent now.
+void Alerts::Listen(bool on) {
+  listening_ = on;
+  if (!on) return;
+  listened_ = true;
+  if (auto chat = std::exchange(waiting_, std::nullopt)) {
+    channel_->InvokeMethod("open", std::make_unique<EncodableValue>(*chat));
+  }
+}
+
+// A toast was clicked, its launch |arguments| a chat's id: the window
+// comes to the front (Windows lets the clicked app take it), or, refused,
+// its taskbar button flashes until it's chosen, as `AppWindow.present`
+// does; and the app opens the chat, which, before the app first listens,
+// waits.
+void Alerts::Clicked(const std::wstring& arguments) {
+  if (IsWindowVisible(window_)) {
+    if (IsIconic(window_)) ShowWindow(window_, SW_RESTORE);
+    if (!SetForegroundWindow(window_)) {
+      FLASHWINFO flash = {sizeof(flash), window_,
+                          FLASHW_ALL | FLASHW_TIMERNOFG, 0, 0};
+      FlashWindowEx(&flash);
+    }
+  }
+  if (arguments.empty() || arguments.size() > kArgumentLimit) return;
+  std::string chat = Narrow(arguments);
+  if (listening_) {
+    channel_->InvokeMethod("open", std::make_unique<EncodableValue>(chat));
+  } else if (!listened_) {
+    waiting_ = std::move(chat);
+  }
 }

@@ -28,8 +28,8 @@ bool FlutterWindow::OnCreate() {
   web_views_ = std::make_unique<WebViews>(
       flutter_controller_->engine()->messenger(),
       flutter_controller_->view()->GetNativeWindow());
-  alerts_ =
-      std::make_unique<Alerts>(flutter_controller_->engine()->messenger());
+  alerts_ = std::make_unique<Alerts>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

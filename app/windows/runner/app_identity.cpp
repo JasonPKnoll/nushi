@@ -10,6 +10,14 @@ namespace {
 // The installed app's AppUserModelID, the Linux app's id too (ADR 0104).
 constexpr wchar_t kId[] = L"com.nushihq.Nushi";
 
+// The installed app's activator, {6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93};
+// a data folder's is this with the last 8 bytes its id's hash.
+constexpr CLSID kActivator = {
+    0x6e2a7c14,
+    0x9b3d,
+    0x4f58,
+    {0xa1, 0xe0, 0x5c, 0x8d, 0x2b, 0x7f, 0x4a, 0x93}};
+
 // The environment variable |name|, empty when it isn't set.
 std::wstring Environment(const wchar_t* name) {
   DWORD n = GetEnvironmentVariableW(name, nullptr, 0);
@@ -67,12 +75,17 @@ void SetValue(const std::wstring& key, const wchar_t* name,
 const AppIdentity& NushiIdentity() {
   static const AppIdentity identity = [] {
     std::wstring data = Environment(L"NUSHI_DATA");
-    if (data.empty()) return AppIdentity{kId, L"Nushi"};
+    if (data.empty()) return AppIdentity{kId, L"Nushi", kActivator, true};
     wchar_t hash[17];
     swprintf(hash, 17, L"%016llx",
              static_cast<unsigned long long>(Fnv1a64(data)));
-    return AppIdentity{std::wstring(kId) + L".data" + hash,
-                       L"Nushi (" + LastName(data) + L")"};
+    AppIdentity own{std::wstring(kId) + L".data" + hash,
+                    L"Nushi (" + LastName(data) + L")", kActivator, false};
+    uint64_t mix = Fnv1a64(own.id);
+    for (int i = 0; i < 8; i++) {
+      own.activator.Data4[i] = static_cast<unsigned char>(mix >> (8 * i));
+    }
+    return own;
   }();
   return identity;
 }
@@ -86,4 +99,12 @@ void ClaimIdentity() {
   std::wstring key = L"Software\\Classes\\AppUserModelId\\" + identity.id;
   SetValue(key, L"DisplayName", identity.name);
   SetValue(key, L"IconUri", folder + L"app_icon.png");
+  wchar_t activator[39];
+  if (StringFromGUID2(identity.activator, activator, 39) == 0) return;
+  SetValue(key, L"CustomActivator", activator);
+  if (identity.launches) {
+    SetValue(std::wstring(L"Software\\Classes\\CLSID\\") + activator +
+                 L"\\LocalServer32",
+             nullptr, L"\"" + exe + L"\"");
+  }
 }

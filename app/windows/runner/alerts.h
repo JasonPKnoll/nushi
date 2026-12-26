@@ -7,16 +7,22 @@
 #include <windows.h>
 
 #include <memory>
+#include <optional>
+#include <string>
 
+#include "toast_clicks.h"
 #include "toasts.h"
 
 // Nushi's notifications on Windows (ADR 0178), answering the
 // `nushi/alerts` channel (`alerts_windows.dart`): toasts under the
-// process's AppUserModelID (`app_identity.h`).
+// process's AppUserModelID (`app_identity.h`), and their clicks, which
+// bring |window| to the front and are sent to the app as "open" once it
+// listens. A click that came before the app first listened (one that
+// started Nushi) waits for it, the last one only.
 class Alerts {
  public:
-  // Answers `nushi/alerts` on |messenger|.
-  explicit Alerts(flutter::BinaryMessenger* messenger);
+  // Answers `nushi/alerts` on |messenger| for the top-level |window|.
+  Alerts(flutter::BinaryMessenger* messenger, HWND window);
   ~Alerts();
 
   Alerts(const Alerts&) = delete;
@@ -28,9 +34,17 @@ class Alerts {
 
   void Handle(const flutter::MethodCall<flutter::EncodableValue>& call,
               Result result);
+  void Listen(bool on);
+  void Clicked(const std::wstring& arguments);
 
+  HWND window_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   Toasts toasts_;
+  bool listening_ = false;
+  bool listened_ = false;
+  std::optional<std::string> waiting_;
+  // Last, so it's gone first: no click comes once the rest is going.
+  std::unique_ptr<ToastClicks> clicks_;
 };
 
 #endif  // RUNNER_ALERTS_H_

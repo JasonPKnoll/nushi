@@ -3,7 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/alerts/alerts.dart';
 import 'package:nushi/alerts/alerts_windows.dart';
 import 'package:nushi/alerts/toast_xml.dart';
+import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/native/native.dart';
 import 'package:xml/xml.dart';
+
+import 'fake_daemon.dart';
 
 // Windows's toasts, against a runner faked on the channel: what the app
 // asks the runner for, and the XML it writes. No toast is shown.
@@ -32,6 +36,14 @@ _Runner _fake(WidgetTester tester) {
   );
   return runner;
 }
+
+/// The runner sending [method] with [arguments] to the app, as a click.
+Future<void> _send(WidgetTester tester, String method, Object? arguments) =>
+    tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      _channel.name,
+      _channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+      (_) {},
+    );
 
 /// The texts of toast [xml], in order.
 List<String> _texts(String xml) => [
@@ -172,5 +184,64 @@ void main() {
     ).openSettings();
     expect(started.single.$1, endsWith(r'\explorer.exe'));
     expect(started.single.$2, ['ms-settings:notifications']);
+  });
+
+  testWidgets('a click opens its chat once the app listens, and nothing '
+      'once it stops', (tester) async {
+    final runner = _fake(tester);
+    const center = WindowsAlertCenter();
+    final opened = <String>[];
+    center.onOpen(opened.add);
+    await tester.pump();
+    await _send(tester, 'open', 'CHATB7');
+    await _send(tester, 'open', 42); // not a chat
+    center.onOpen(null);
+    await tester.pump();
+    await _send(tester, 'open', 'CHATB8');
+    expect(opened, ['CHATB7']);
+    expect(
+      [
+        for (final c in runner.calls)
+          if (c.method == 'listen') c.arguments,
+      ],
+      [true, false],
+    );
+  });
+
+  testWidgets("a chat's prompt is a toast in its chat's group, and its "
+      'click opens the chat', (tester) async {
+    final runner = _fake(tester);
+    native.alerts = const WindowsAlertCenter();
+    final d = await FakeDaemon([
+      chat('a', 'claude', 'Fix the login'),
+      chat('b', 'codex', 'Tidy the docs', age: 1),
+    ]).connect(tester);
+    final alerts = ChatAlerts(d);
+    addTearDown(() {
+      alerts.dispose();
+      d.dispose();
+    });
+    d.onEvent!(
+      EventsResponse(
+        chatId: 'b',
+        item: ItemEvent(
+          item: Item(
+            id: 'q1',
+            kind: ItemKind.ITEM_KIND_QUESTION,
+            status: 'pending',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final post = runner.calls.singleWhere((c) => c.method == 'post');
+    final args = (post.arguments as Map).cast<String, Object?>();
+    expect((args['tag'], args['group']), ('b/question', 'b'));
+    final xml = args['xml']! as String;
+    expect(_texts(xml), ['Codex has a question', 'Tidy the docs']);
+    expect(XmlDocument.parse(xml).rootElement.getAttribute('launch'), 'b');
+
+    await _send(tester, 'open', 'b');
+    expect(d.selectedId, 'b');
   });
 }
