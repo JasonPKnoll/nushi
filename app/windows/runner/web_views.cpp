@@ -92,20 +92,21 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
                       Result result) {
   const auto* args = std::get_if<EncodableMap>(call.arguments());
   if (args == nullptr) return result->Error("bad-args", "No arguments");
+  const std::string& method = call.method_name();
   auto id = Int(*args, "id");
   if (!id) return result->Error("bad-args", "No id");
-  const std::string& method = call.method_name();
   if (method == "make") {
     auto folder = Arg<std::string>(*args, "folder");
     if (!folder) return result->Error("bad-args", "No folder");
     return Make(*id, Wide(*folder), Int(*args, "background").value_or(0),
-                std::move(result));
+                Arg<bool>(*args, "tab").value_or(false), std::move(result));
   }
   auto found = views_.find(*id);
   if (found == views_.end() || !found->second->controller) {
     return result->Error("no-view", "No such web view");
   }
   View& view = *found->second;
+  if (view.tab && view.tab->Handle(method, *args, result)) return;
   if (method == "bounds") {
     RECT r{static_cast<LONG>(Int(*args, "x").value_or(0)),
            static_cast<LONG>(Int(*args, "y").value_or(0)), 0, 0};
@@ -180,13 +181,13 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
 }
 
 void WebViews::Make(int64_t id, const std::wstring& folder, int64_t background,
-                    Result result) {
+                    bool tab, Result result) {
   if (views_.count(id)) return result->Error("make", "Made already");
   auto view = std::make_shared<View>();
   views_[id] = view;
   auto shared =
       std::shared_ptr<flutter::MethodResult<EncodableValue>>(std::move(result));
-  WithEnvironment(folder, [this, id, view, shared, background](
+  WithEnvironment(folder, [this, id, view, shared, background, tab](
                               ICoreWebView2Environment* env, HRESULT hr) {
     if (view->closed) return shared->Error("make", "Closed");
     if (FAILED(hr) || env == nullptr) {
@@ -194,7 +195,7 @@ void WebViews::Make(int64_t id, const std::wstring& folder, int64_t background,
       return shared->Error("no-runtime", "No WebView2 runtime");
     }
     auto made = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-        [this, id, view, shared, background](
+        [this, id, view, shared, background, tab](
             HRESULT hr, ICoreWebView2Controller* controller) -> HRESULT {
           if (view->closed) {
             if (controller) controller->Close();
@@ -229,20 +230,34 @@ void WebViews::Make(int64_t id, const std::wstring& folder, int64_t background,
             settings->put_IsStatusBarEnabled(FALSE);
             settings->put_AreDevToolsEnabled(FALSE);
           }
-          Watch(id, view->web.Get());
+          if (!tab) {
+            Watch(id, view->web.Get());
+          } else if (!(view->tab = BrowserTab::Attach(
+                           id, environment_.Get(), view->web.Get(),
+                           [this, alive = alive_](const std::string& method,
+                                                  EncodableMap args) {
+                             if (*alive) Tell(method, std::move(args));
+                           }))) {
+            controller->Close();
+            views_.erase(id);
+            shared->Error("no-tab", "The WebView2 runtime can't make a tab");
+            return S_OK;
+          }
           shared->Success();
           return S_OK;
         });
     // In-private, in a profile of their own: a page keeps nothing, and
     // none of a browser's sign-ins reach it. A runtime that can't (no
     // ICoreWebView2Environment10) makes none, rather than a web view that
-    // keeps what pages store: the app opens the page in the browser.
+    // keeps what pages store: the app opens the page in the browser. A
+    // browser tab's profile is the tabs' own, and kept (a site's logins).
     ComPtr<ICoreWebView2Environment10> env10;
     ComPtr<ICoreWebView2ControllerOptions> options;
     if (FAILED(env->QueryInterface(IID_PPV_ARGS(&env10))) ||
         FAILED(env10->CreateCoreWebView2ControllerOptions(&options)) ||
-        FAILED(options->put_IsInPrivateModeEnabled(TRUE)) ||
-        FAILED(options->put_ProfileName(L"pages"))) {
+        FAILED(options->put_IsInPrivateModeEnabled(tab ? FALSE : TRUE)) ||
+        FAILED(options->put_ProfileName(tab ? BrowserTab::kProfile
+                                            : L"pages"))) {
       views_.erase(id);
       return shared->Error("no-private",
                            "The WebView2 runtime can't make an in-private "

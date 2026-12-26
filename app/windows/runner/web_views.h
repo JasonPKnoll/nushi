@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "browser_tab.h"
+
 // The app's web views on Windows (ADR 0134): WebView2 controllers, each a
 // child window of the Flutter view placed over the widget that shows it
 // (`web_views_windows.dart` sends where), driven over the `nushi/webview`
@@ -23,7 +25,8 @@
 // link, a new window) is sent back to the app, which opens it in the
 // default browser. They're in-private (nothing a page stores is kept), get
 // no web messages or host objects (nothing from a page reaches the app),
-// download nothing and are refused every permission.
+// download nothing and are refused every permission. A browser tab's is
+// made for one (`browser_tab.h`), and goes where its rules let it.
 class WebViews {
  public:
   // Answers `nushi/webview` on |messenger|; the views are |parent|'s
@@ -48,12 +51,13 @@ class WebViews {
     std::wstring page;
     std::wstring host;
     bool closed = false;
+    std::shared_ptr<BrowserTab> tab;  // a browser tab's, once made
   };
 
   void Handle(const flutter::MethodCall<flutter::EncodableValue>& call,
               Result result);
   void Make(int64_t id, const std::wstring& folder, int64_t background,
-            Result result);
+            bool tab, Result result);
   void WithEnvironment(const std::wstring& folder, Ready ready);
   void Watch(int64_t id, ICoreWebView2* web);
   bool Allowed(int64_t id, const std::wstring& url) const;
