@@ -42,7 +42,8 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   // Watches |web|, made for tab |id| in |env| (in the kProfile profile),
   // telling the app through |tell|; null when the runtime lacks what a tab
   // needs to keep its page off the local network (a worker's requests among
-  // them, ICoreWebView2_22), and the tab is then made of none.
+  // them, ICoreWebView2_22) or one of the events it watches for that
+  // couldn't be, and the tab is then made of none.
   static std::shared_ptr<BrowserTab> Attach(int64_t id,
                                             ICoreWebView2Environment* env,
                                             ICoreWebView2* web, Tell tell);
@@ -65,8 +66,9 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   // Tells the app |method| of this tab.
   void Say(const std::string& method, flutter::EncodableMap args);
   // Watches the page's moves and loads (`browser_tab.cpp`), and refuses
-  // what a tab refuses (`browser_tab_limits.cpp`).
-  void Watch();
+  // what a tab refuses (`browser_tab_limits.cpp`): false when an event the
+  // block needs couldn't be watched.
+  bool Watch();
   void Refuse();
   // Decides a main frame's navigation, and a request's.
   void Navigation(ICoreWebView2NavigationStartingEventArgs* args);

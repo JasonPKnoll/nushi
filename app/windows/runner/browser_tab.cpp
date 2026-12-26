@@ -73,7 +73,7 @@ std::shared_ptr<BrowserTab> BrowserTab::Attach(int64_t id,
           COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL))) {
     return nullptr;
   }
-  tab->Watch();
+  if (!tab->Watch()) return nullptr;
   // Its profile keeps no form entries or passwords: the Mac's tabs save
   // neither.
   ComPtr<ICoreWebView2_13> web13;
@@ -99,10 +99,14 @@ bool BrowserTab::TopReaches() const {
           browser::ReachesLocal(source_.flight(), allowed_));
 }
 
-void BrowserTab::Watch() {
+bool BrowserTab::Watch() {
   std::weak_ptr<BrowserTab> self = weak_from_this();
   EventRegistrationToken token;
-  web_->add_NavigationStarting(
+  // What keeps the page off the local network and in the tab: a tab that
+  // missed one isn't made.
+  bool missed = false;
+  auto must = [&missed](HRESULT hr) { missed = missed || FAILED(hr); };
+  must(web_->add_NavigationStarting(
       Callback<ICoreWebView2NavigationStartingEventHandler>(
           [self](ICoreWebView2*,
                  ICoreWebView2NavigationStartingEventArgs* args) {
@@ -114,10 +118,10 @@ void BrowserTab::Watch() {
             return S_OK;
           })
           .Get(),
-      &token);
+      &token));
   // A frame loads anything but a file, and nothing local from a site's page
   // (the requests' block, below, would refuse it too).
-  web_->add_FrameNavigationStarting(
+  must(web_->add_FrameNavigationStarting(
       Callback<ICoreWebView2NavigationStartingEventHandler>(
           [self](ICoreWebView2*,
                  ICoreWebView2NavigationStartingEventArgs* args) {
@@ -131,8 +135,8 @@ void BrowserTab::Watch() {
             return S_OK;
           })
           .Get(),
-      &token);
-  web_->add_WebResourceRequested(
+      &token));
+  must(web_->add_WebResourceRequested(
       Callback<ICoreWebView2WebResourceRequestedEventHandler>(
           [self](ICoreWebView2*,
                  ICoreWebView2WebResourceRequestedEventArgs* args) {
@@ -140,10 +144,10 @@ void BrowserTab::Watch() {
             return S_OK;
           })
           .Get(),
-      &token);
+      &token));
   // A load committed: the page on screen is there now. An error page isn't
   // a page of the site's: the tab keeps the address it had.
-  web_->add_ContentLoading(
+  must(web_->add_ContentLoading(
       Callback<ICoreWebView2ContentLoadingEventHandler>(
           [self](ICoreWebView2* sender,
                  ICoreWebView2ContentLoadingEventArgs* args) {
@@ -171,7 +175,7 @@ void BrowserTab::Watch() {
             return S_OK;
           })
           .Get(),
-      &token);
+      &token));
   // The page's own move within its document (an anchor, its history).
   web_->add_SourceChanged(
       Callback<ICoreWebView2SourceChangedEventHandler>(
@@ -240,7 +244,7 @@ void BrowserTab::Watch() {
       Callback<ICoreWebView2HistoryChangedEventHandler>(moved).Get(), &token);
   // No window of its own: a link with a target, or a script's window.open
   // in a click, loads in the tab, as the Mac's; a script's own opens none.
-  web_->add_NewWindowRequested(
+  must(web_->add_NewWindowRequested(
       Callback<ICoreWebView2NewWindowRequestedEventHandler>(
           [self](ICoreWebView2* sender,
                  ICoreWebView2NewWindowRequestedEventArgs* args) {
@@ -263,8 +267,9 @@ void BrowserTab::Watch() {
             return S_OK;
           })
           .Get(),
-      &token);
+      &token));
   Refuse();
+  return !missed;
 }
 
 void BrowserTab::Navigation(ICoreWebView2NavigationStartingEventArgs* args) {
