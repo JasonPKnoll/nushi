@@ -16,8 +16,9 @@ import 'package:nushi/web/web_view_windows.dart';
 /// A WebView2 serving the page's root folder (the chat's, or the file's
 /// own) under a host of its own, so the page loads its pictures, styles
 /// and scripts from inside it and none outside, and fetches none of them
-/// ([WebView2.map]); in-private, so it keeps nothing and carries no
-/// browser's sign-ins. Its main frame shows the file alone (a reload, an
+/// ([WebView2.map]), its documents of no origin, so they keep no cookies
+/// or storage; in-private, so it keeps nothing and carries no browser's
+/// sign-ins. Its main frame shows the file alone (a reload, an
 /// anchor, a query); a link the user clicks elsewhere opens in the default
 /// browser, a file under the root as itself. Without the WebView2 runtime,
 /// and for a page that may read no folder, it's the placeholder that opens
@@ -60,7 +61,7 @@ class WindowsPage implements PageHost {
     if (root == path) return;
     final served = servedRoot(path, root);
     final host = pageHost(served);
-    if (served != _root) await _web.map(host, served);
+    if (served != _root) await _web.map(host, served, page: true);
     _root = served;
     _path = path;
     await _web.load('${pageUrl(path, served, host)}');

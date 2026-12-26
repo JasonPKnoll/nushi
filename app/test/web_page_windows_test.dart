@@ -1,11 +1,37 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/markdown/mermaid_windows.dart';
+import 'package:nushi/web/diagram_page_windows.dart';
 import 'package:nushi/web/web_page_windows.dart';
 import 'package:nushi/web/web_view_windows.dart';
 
 void main() {
+  testWidgets("a preview's folder is served as a page's, its documents "
+      "sandboxed, and the diagrams' as the app's own", (tester) async {
+    const channel = MethodChannel('nushi/webview');
+    final maps = <(Object?, Object?, Object?)>[];
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        final a = (call.arguments as Map).cast<String, Object?>();
+        if (call.method == 'map') maps.add((a['host'], a['folder'], a['page']));
+        return null;
+      });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final page = WindowsPage();
+    addTearDown(page.dispose);
+    await page.load(r'C:\Work\app\docs\a.html', r'C:\Work\app');
+    expect(maps, [(pageHost(r'C:\Work\app'), r'C:\Work\app', true)]);
+
+    maps.clear();
+    final diagram = WindowsDiagram();
+    addTearDown(diagram.dispose);
+    await tester.pump();
+    expect(maps, [(diagramHost, mermaidFolder(), false)]);
+  });
+
   test("a page is served from the chat's folder when it's inside, else "
       'from its own, case aside', () {
     expect(

@@ -54,7 +54,7 @@ void main() {
 
   testWidgets(
     "a page shows at its widget's place, loads its folder's files but "
-    'reads none, and stays put when a script leaves',
+    'reads none, keeps no cookies, and stays put when a script leaves',
     (tester) async {
       final base = Directory.systemTemp.createTempSync('nushi-page-').path;
       addTearDown(() => Directory(base).deleteSync(recursive: true));
@@ -65,6 +65,9 @@ void main() {
         ..writeAsStringSync('from the root');
       File('$root\\style.css').writeAsStringSync('p { color: rgb(1, 2, 3) }');
       File('$root\\dot.png').writeAsBytesSync(base64Decode(_dot));
+      File('$root\\cors.css').writeAsStringSync('b { color: rgb(4, 5, 6) }');
+      File('$root\\run.mjs')
+          .writeAsStringSync("document.body.dataset.module = 'ran';");
       final page = '$root\\docs\\page one.html';
       File(page)
         ..createSync(recursive: true)
@@ -72,6 +75,9 @@ void main() {
           '<!doctype html><title>ok</title> '
           '<link rel="stylesheet" href="../style.css"><p>A page</p> '
           '<img id="dot" src="../dot.png"> '
+          // CORS requests, which its opaque origin makes cross-origin.
+          '<link rel="stylesheet" crossorigin href="../cors.css"><b>B</b> '
+          '<script type="module" src="../run.mjs"></script> '
           // Out of the folder, its separator escaped.
           '<img id="out" src="../..%2foutside.png">'
           // It tries to leave on its own, with no click.
@@ -123,6 +129,28 @@ void main() {
       });
       expect(await width('dot'), 1);
       expect(await width('out'), 0);
+      await _until('its CORS style', () async {
+        final color = await host.web.script(
+          "getComputedStyle(document.querySelector('b')).color",
+        );
+        return color == 'rgb(4, 5, 6)' ? true : null;
+      });
+      await _until('its module', () async {
+        final ran = await host.web.script('document.body.dataset.module');
+        return ran == 'ran' ? true : null;
+      });
+      // Its origin is opaque: no cookies, no storage.
+      expect(await host.web.script('self.origin'), 'null');
+      for (final what in ['document.cookie', 'localStorage.length']) {
+        expect(
+          await host.web.script(
+            '(() => { try { $what; return "read"; } '
+            'catch (e) { return e.name; } })()',
+          ),
+          'SecurityError',
+          reason: what,
+        );
+      }
       // Its script reads no file of the folder, of a type served or not.
       for (final path in [
         '/inside.txt',

@@ -119,7 +119,8 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
     auto host = Arg<std::string>(*args, "host");
     auto folder = Arg<std::string>(*args, "folder");
     if (!host || !folder) return result->Error("map", "Can't map a folder");
-    auto served = ServedFolder::Open(Wide(*host), Wide(*folder));
+    auto served = ServedFolder::Open(Wide(*host), Wide(*folder),
+                                     Arg<bool>(*args, "page").value_or(false));
     if (!served || !Serve(view, std::move(served))) {
       return result->Error("map", "Can't map the folder");
     }

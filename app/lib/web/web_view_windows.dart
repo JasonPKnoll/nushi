@@ -63,9 +63,11 @@ final class WebView2 {
   /// Serves [folder]'s files as `https://<host>/` (the runner's
   /// `web_files.cpp`), and none outside it: a file of a type it knows,
   /// inside [folder] once links are followed, only to the kind of request
-  /// its type is for (a style to a stylesheet), never to fetch or XHR.
-  Future<void> map(String host, String folder) =>
-      _call('map', {'host': host, 'folder': folder});
+  /// its type is for (a style to a stylesheet), never to fetch or XHR. A
+  /// [page]'s documents (a preview's, not the app's own diagram page) get
+  /// an opaque origin: no cookies, no storage, no reading another of them.
+  Future<void> map(String host, String folder, {bool page = false}) =>
+      _call('map', {'host': host, 'folder': folder, 'page': page});
 
   /// Shows [url], the one page it shows from now on.
   Future<void> load(String url) => _call('load', {'url': url});

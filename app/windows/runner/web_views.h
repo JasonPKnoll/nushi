@@ -24,9 +24,11 @@
 // channel. Each shows one page and stays on it: a navigation of its main
 // frame anywhere else is cancelled, and one the user started (a click on a
 // link, a new window) is sent back to the app, which opens it in the
-// default browser. They're in-private (nothing a page stores is kept), get
-// no web messages or host objects (nothing from a page reaches the app),
-// download nothing and are refused every permission.
+// default browser. They're in-private (nothing a page stores is kept, and
+// no site's cookie reaches it from another), a preview's documents have
+// opaque origins (web_files.h), they get no web messages or host objects
+// (nothing from a page reaches the app), download nothing and are refused
+// every permission.
 class WebViews {
  public:
   // Answers `nushi/webview` on |messenger|; the views are |parent|'s

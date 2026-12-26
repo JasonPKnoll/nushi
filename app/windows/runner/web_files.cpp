@@ -76,6 +76,15 @@ constexpr Type kTypes[] = {
     {L"vtt", L"text/vtt", kMedia | kTrack},
 };
 
+// What a preview's documents are sandboxed to: scripts, forms, dialogs,
+// windows and a frame's link to the top (each window or navigation out is
+// cancelled, and sent to the app after a press), but not
+// allow-same-origin, so a document's origin is opaque. Its frames, a
+// remote site's too, inherit the sandbox.
+constexpr wchar_t kSandbox[] =
+    L"Content-Security-Policy: sandbox allow-scripts allow-forms "
+    L"allow-popups allow-modals allow-top-navigation-by-user-activation\n";
+
 // A string WebView2 allocated, taken and freed.
 std::wstring Take(LPWSTR s) {
   if (s == nullptr) return std::wstring();
@@ -201,7 +210,8 @@ void Refuse(ICoreWebView2Environment* env,
 }
 
 std::unique_ptr<ServedFolder> ServedFolder::Open(std::wstring host,
-                                                 const std::wstring& folder) {
+                                                 const std::wstring& folder,
+                                                 bool page) {
   HANDLE handle = CreateFileW(
       folder.c_str(), FILE_READ_ATTRIBUTES,
       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
@@ -216,7 +226,7 @@ std::unique_ptr<ServedFolder> ServedFolder::Open(std::wstring host,
   if (root.empty()) return nullptr;
   CharLowerBuffW(host.data(), static_cast<DWORD>(host.size()));
   return std::unique_ptr<ServedFolder>(
-      new ServedFolder(std::move(host), std::move(root)));
+      new ServedFolder(std::move(host), std::move(root), page));
 }
 
 bool ServedFolder::Serves(const std::wstring& uri) const {
@@ -319,6 +329,17 @@ void ServedFolder::Answer(
     headers += L"Content-Range: bytes " + std::to_wstring(part->first) + L"-" +
                std::to_wstring(part->first + part->second - 1) + L"/" +
                std::to_wstring(total) + L"\n";
+  }
+  if (page_ && context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT) {
+    headers += kSandbox;
+  }
+  // A module script, a font and a `crossorigin` style are CORS requests,
+  // and a sandboxed page's origin is opaque: it may use them as it uses a
+  // plain style. Pictures and media get none, so a script can't read
+  // their pixels or samples through a canvas. Fetch is refused whatever
+  // this says.
+  if (page_ && (type->contexts & (kStyle | kScript | kFont))) {
+    headers += L"Access-Control-Allow-Origin: *\n";
   }
   int status = range.empty() ? 200 : 206;
   const wchar_t* reason = range.empty() ? L"OK" : L"Partial Content";

@@ -16,13 +16,18 @@
 // type is one these know (by its name's extension), only to the kind of
 // request that type is for (a style to a stylesheet, a picture to an
 // image, a page to a document), never to fetch or XHR, and only if it's
-// inside the folder once links are followed.
+// inside the folder once links are followed. A preview's documents also
+// get an opaque origin (a CSP sandbox without allow-same-origin): no
+// cookies, no storage, and no reading another document of the folder
+// through a frame, as a `file:` page on the Mac can't.
 class ServedFolder {
  public:
-  // |folder| served as https://|host|/; null if |folder| isn't a folder
-  // that can be opened.
+  // |folder| served as https://|host|/, a preview's (|page|) if its
+  // documents are sandboxed; null if |folder| isn't a folder that can be
+  // opened.
   static std::unique_ptr<ServedFolder> Open(std::wstring host,
-                                            const std::wstring& folder);
+                                            const std::wstring& folder,
+                                            bool page);
 
   const std::wstring& host() const { return host_; }
 
@@ -38,12 +43,13 @@ class ServedFolder {
               ICoreWebView2WebResourceRequestedEventArgs* args) const;
 
  private:
-  ServedFolder(std::wstring host, std::wstring root)
-      : host_(std::move(host)), root_(std::move(root)) {}
+  ServedFolder(std::wstring host, std::wstring root, bool page)
+      : host_(std::move(host)), root_(std::move(root)), page_(page) {}
 
   std::wstring host_;  // in lower case, as WebView2 normalizes a request's
   // The folder's final path (links followed), `\\?\` and all.
   std::wstring root_;
+  bool page_;
 };
 
 // Answers |args| with a 404: a request for a host no folder is served as

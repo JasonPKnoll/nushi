@@ -193,9 +193,23 @@ Windows gives previews an HTTPS origin. WebView2's folder mapping would hand a p
   - JSON, text, WebAssembly and unlisted types are never served. Nor is a name that is `..` or holds `:`, a separator or a wildcard.
   - The file must be regular and, after links, inside the root's final path with its own name's type. A link or a short `~1` name can't change its type.
   - Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
-- **Not covered:** A page's script can read the folder's other pages and SVGs through a same-origin frame.
-  - Scripts of the folder run in the page, which sees what they define, as on the Mac.
+- **Not covered:** Scripts of the folder run in the page, which sees what they define, as on the Mac.
 - **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), `web_files.cpp`.
+
+### Pages on Windows: no cookies
+
+A preview's documents get an opaque origin. A page then keeps no cookies or storage and can't read the folder's other pages through a frame.
+
+- **Limits:** Each preview document carries `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups allow-modals allow-top-navigation-by-user-activation`, without `allow-same-origin`. Its frames, remote ones too, inherit the sandbox.
+  - `document.cookie`, `localStorage`, IndexedDB, workers and service workers throw. Nothing the runner serves sets a cookie.
+  - Every remote request is third party to the opaque page. The InPrivate profile neither sends nor stores unpartitioned third-party cookies.
+  - Module scripts, fonts and styles carry `Access-Control-Allow-Origin: *`, as the opaque page needs CORS for them. Fetch and XHR stay refused. Pictures and media carry none, so a script can't read them through a canvas.
+  - In a 2026-12-27 probe, a cookie put in the jar and the cookies a remote picture, script and frame set never reached the remote server.
+- **Not covered:** A remote site's partitioned (CHIPS) cookie comes back to it within the same document. A reload or another preview starts without it. The Mac's rule blocks even those.
+  - The diagram views keep an HTTPS origin for Nushi's own page, which sets no cookies.
+  - A remote frame's origin is opaque too, so the runner can't tell it from the page. It can load the folder's served files and, through CORS, read its modules' exports and its styles' rules. On the Mac a remote frame can't load `file:` at all.
+  - Other markup that asks for CORS fails: `crossorigin` pictures and media, subtitle tracks and SVG `<use>` of another file.
+- **See:** [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), [WebView2 facts](../facts/webview2.md), `web_files.cpp`.
 
 ### Pages on Windows: WebView2 and its profile
 
@@ -205,7 +219,7 @@ The Windows runner uses WebView2, the Edge runtime, for file previews and Mermai
 - **Limits:** Views use InPrivate mode without browser sign-ins. Site data expires when the last view closes. Without `ICoreWebView2Environment10`, Nushi uses the default browser.
   - Diagram views load only the bundled `mermaid.html` and pinned `mermaid.min.js`, served from the assets folder as previews' folders are.
   - The build downloads a pinned WebView2 SDK from NuGet and checks SHA-256 before use.
-- **Not covered:** Unlike Mac previews, all previews and diagrams share cookies in the `pages` profile while any view remains open. InPrivate prevents disk persistence only.
+- **Not covered:** InPrivate prevents disk persistence only. While any view remains open, the `pages` profile keeps what the diagram views store. Previews keep no cookies, as [above](#pages-on-windows-no-cookies).
 - **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Pages on Windows: leaving the page
