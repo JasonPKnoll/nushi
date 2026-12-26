@@ -39,7 +39,8 @@ Nushi no longer uses `npm ci` to install Node adapters.
 
 - **Writes:** Nothing to `<data>/agents`. Nushi leaves that folder intact.
 - **Runs:** Nothing from that folder.
-- **Limits:** v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
+- **Limits:** This holds on Windows too, which never had an install: the old installer refused it there for lack of a sandbox ([ADR 0175](../adr/0175-nushi-installs-nothing-for-an-agent-on-windows.md)).
+  - v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md) for Claude's adapter, used until 2026-11-04. [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md) for Codex's, used until 2026-12-07.
 
 ## What agents send
