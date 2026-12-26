@@ -66,7 +66,7 @@ Reading `.agents/launch.json` and `.claude/launch.json` never executes a command
 - **Reads:** Nushi parses regular files into typed entries through the folder's `os.Root`. If a worktree has neither file, Nushi checks the main checkout through its own `os.Root`.
 - **Limits:**
   - Each file can contain up to 1 MiB.
-  - `cwd` must resolve to a directory inside the folder. Nushi checks this during parsing and again with `CheckCwd` immediately before execution.
+  - `cwd` must resolve to a directory inside the folder. Nushi checks this during parsing and again with `CheckCwd` immediately before execution. On Windows a `cwd` from a drive's root without a drive (`\x` or `/x`) is refused: it names a folder at a drive's root, outside the project, not one in it.
   - Browser-style IDNA and numeric IPv4 handling normalize the `url` host. Full-width localhost cannot bypass the bare-origin rule.
   - Nushi reads only two booleans from `"nushi"`, `noPort` and `noTab`.
   - Names outside this pattern work only by row index.

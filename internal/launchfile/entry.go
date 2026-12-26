@@ -230,8 +230,13 @@ func CheckCwd(folder, cwd string) error {
 }
 
 // cwdIn is cwd (relative to folder, or absolute) checked through root,
-// folder's: a folder inside it through no link out of it.
+// folder's: a folder inside it through no link out of it. A path from a
+// drive's root but of no drive (Windows's \x) is at a drive's root,
+// outside the project, never a folder of the project's.
 func cwdIn(root *os.Root, folder, cwd string) (string, error) {
+	if !filepath.IsAbs(cwd) && cwd != "" && os.IsPathSeparator(cwd[0]) {
+		return "", errors.New(`"cwd" must be a folder inside the project's`)
+	}
 	if !filepath.IsAbs(cwd) {
 		cwd = filepath.Join(folder, cwd)
 	}
