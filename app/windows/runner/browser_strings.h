@@ -4,13 +4,14 @@
 #include <flutter/encodable_value.h>
 #include <windows.h>
 
+#include <cwchar>
 #include <optional>
 #include <string>
 
 // What a browser tab's code (`browser_tab.cpp`) shares of strings and the
 // channel's arguments: UTF-8 and UTF-16 both ways, whole (a page's address or
-// history can be longer than the runner's Utf8FromUtf16 takes), and WebView2's
-// strings taken and freed.
+// history can be longer than the runner's Utf8FromUtf16 takes), WebView2's
+// strings taken and freed, and a string put in a script.
 namespace strings {
 
 // |s| (UTF-8) as UTF-16.
@@ -57,6 +58,24 @@ inline std::optional<int64_t> Int(const flutter::EncodableMap& args,
                                   const char* key) {
   if (auto v = Arg<int32_t>(args, key)) return *v;
   return Arg<int64_t>(args, key);
+}
+
+// |s| as a script's string, JSON's escapes for what needs one.
+inline std::wstring Quoted(const std::wstring& s) {
+  std::wstring out = L"\"";
+  for (wchar_t c : s) {
+    if (c == L'"' || c == L'\\') {
+      out += L'\\';
+      out += c;
+    } else if (c < 0x20 || c == 0x2028 || c == 0x2029) {
+      wchar_t code[7];
+      swprintf_s(code, L"\\u%04x", static_cast<unsigned>(c));
+      out += code;
+    } else {
+      out += c;
+    }
+  }
+  return out + L"\"";
 }
 
 }  // namespace strings

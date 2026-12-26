@@ -254,16 +254,15 @@ bool BrowserTab::Watch() {
             std::wstring url = UriOf(args);
             auto tab = self.lock();
             if (!tab || !user || !browser::IsWebPage(url)) return S_OK;
-            // Decided here: a navigation started in this handler and
-            // cancelled as it starts still sends its request (a probe,
-            // 2026-12-27).
-            auto a = browser::Parse(url);
-            if (browser::IsLocalNetwork(a->host) && !tab->TopReaches()) {
-              tab->Say("blocked", {{EncodableValue("url"),
-                                    EncodableValue(strings::Narrow(url))}});
-              return S_OK;
-            }
-            sender->Navigate(url.c_str());
+            // The page's own navigation, which the tab's rules then judge
+            // as any of the page's: a host's Navigate is an address the
+            // user typed to Chromium, sent with the other site's
+            // SameSite=Strict cookies, where a site's link to another site
+            // goes without them (a probe of WebView2 159, 2026-12-27).
+            // `location` can't be replaced by the page's scripts.
+            std::wstring script =
+                L"location.assign(" + strings::Quoted(url) + L")";
+            sender->ExecuteScript(script.c_str(), nullptr);
             return S_OK;
           })
           .Get(),
