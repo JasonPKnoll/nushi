@@ -369,4 +369,5 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 ### Not on Windows yet
 
 - **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
-- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+  - Browser tabs show in the app but have no Find in a page, and a site's page in one can still open a WebSocket to the local network, among the block's gaps ([Web views](web-views.md#browser-tabs-on-windows-the-local-network-block)).
+- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0176](../adr/0176-browser-tabs-in-webview2.md).

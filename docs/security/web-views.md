@@ -4,7 +4,7 @@
 
 ### Browser tabs: what a tab loads
 
-A Mac browser tab uses WKWebView. Sites can run scripts and use the network.
+A Mac browser tab uses WKWebView, a Windows tab WebView2 (see [Browser tabs on Windows](#browser-tabs-on-windows-what-a-tab-loads)). Sites can run scripts and use the network.
 
 - **Runs:** `browserNavigation` allows HTTP, HTTPS and `about:blank` in the main frame, subject to the local network rules below. Links, redirects and `location` changes load in the tab.
 - **Limits:** All frames reject `file:` requests. A typed file address opens a preview through the daemon's file watch, as in Files.
@@ -181,6 +181,59 @@ Nushi must recognize its tools to include the file or server command in a permis
   - Deshi runs inside the daemon and reports the server and tool directly. A `knownagents` test checks that other supported harnesses recognize show calls.
 - **See:** [ADR 0068](../adr/0068-an-agent-opens-a-preview.md).
 
+### Browser tabs on Windows: what a tab loads
+
+A Windows browser tab is a WebView2 the runner makes for it (`browser_tab.cpp`). WebView2 decides a navigation or a request before the runner's handler returns, so the runner keeps the tab's rules itself: `browser_rules.cpp` is the port of `browser_local.dart` and `browser_navigation.dart`.
+
+- **Runs:** The main frame loads HTTP, HTTPS and `about:blank`, subject to the local network rules. Links, redirects and `location` changes load in the tab. Frames load anything but `file:` and, from a site's page, a local address.
+- **Sends:** WebView2's SmartScreen is left on, its default (`IsReputationCheckingRequired`): it checks the addresses a tab loads with Microsoft's service and warns of a site reported for phishing or malware.
+- **Limits:** Dart tells the runner the sites let through (`sites`) before the first load and whenever they change; a tab whose sites the runner couldn't take loads nothing. The runner's `open` takes only a web page or a blank one.
+  - `mailto:` opens the mail app only when WebView2 reports `IsUserInitiated`, a link with a target too. Unlike the Mac's press, a key counts.
+  - A window a page opens loads in the tab only when the user started it, as the page's own navigation (`location.assign` in its main frame), which the tab's rules judge as any of the page's; Nushi drops the rest. The host's `Navigate` would be a typed address to Chromium: the probe saw it sent with the other site's `SameSite=Strict` cookie, where the page's own load sends the `Lax` one alone.
+  - Web messages and host objects cannot reach the app, and Nushi saves and fills no passwords.
+  - Find in a page isn't on Windows yet.
+  - Without the WebView2 runtime, with one too old to show a worker's requests (`ICoreWebView2_22`), or when a handler the block needs (requests, navigations, frames, commits, new windows) didn't register, the tab is the placeholder that opens the page in the default browser.
+- **See:** [ADR 0176](../adr/0176-browser-tabs-in-webview2.md), `browser_tab.cpp`, `browser_page_windows.dart`.
+
+### Browser tabs on Windows: the local-network block
+
+WebView2 has no content rules, and its runtime (159) has no Local Network Access check yet.
+
+- **Limits:** The runner filters every request WebView2 shows it, of any kind (`COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL`: documents, frames, workers and service workers). It answers 403 to one for a local address, as the Mac's list has them, unless the page on screen and the load in flight are local or let through, and so is the request's sender (`browser_requests.cpp`).
+  - WebView2 doesn't say which document sent a request, and the page on screen isn't always it: a site's page the user leaves for a local one sends its pagehide's requests after the local page has committed. A request's sender is its `Origin`, else its `Referer`, which a page can leave out but not point elsewhere; a site's frame or worker in a local page is refused.
+  - A request that names no sender goes from a document, never from a shared or service worker. For 2 s after a site's page left the tab for a local one, it goes only to the local page's own origin.
+  - A request whose address or headers can't be read is refused.
+  - A site's page navigating to a local address is cancelled, as on the Mac (`NavigationSource`). The user's ask is `open` (a typed address or a chat's link) or `step` (Back, Forward or Reload), whose history item is named by Chromium's DevTools protocol (`Page.getNavigationHistory`). Each lasts one second and needs the same address and navigation kind. WebView2 says whether a load is a redirect (`IsRedirected`).
+  - The error page WebView2 shows reloads itself unasked; Nushi cancels that reload rather than say it was blocked.
+
+#### Probe results
+
+On 2026-12-27, a probe app built from the runner's files ran WebView2 159 with `public.example` mapped to `127.0.0.1` and loopback servers that logged requests; after a review, a second one mapped `site.example` and `other.example`, and logged each request's headers.
+
+- From the site's page, fetch, XHR to `[::1]`, images to `localhost`, a user name's address, `localhost.` and `app.localhost`, a frame, a worker's fetch, `EventSource` and `sendBeacon` reached no server. A script's `location`, a redirect, `history.forward()` to a local page and a window opened with a click to a local address were each refused and said.
+- When the user left the site's page for a local one, its pagehide's `sendBeacon`, its CORS preflight, its `keepalive` fetches with and without a Referer and its shared worker's fetches reached no server in three runs of three. A review's probe had seen them reach `127.0.0.1` before the sender check. A pagehide that worked 1.5 s before sending got nothing out.
+- A site let through, a page at `127.0.0.1` and Back and Forward to a local history item reached them. After the site's page, the local page's own requests, a `no-referrer` local page's, and a local shared worker's and service worker's did too.
+
+- **Not covered:** WebSockets pass neither the request filter nor DevTools' `Network.setBlockedURLs`: a site's page can open one to this computer or the local network (the probe's did). Dev servers should check `Origin` (`docs/roadmap.md`).
+  - A site's page the user leaves for a local one can send, in those 2 s, a request that names no sender to the local page's own origin (the probe's `no-referrer` fetch did). A site's frame in a local page that sends no Referer is judged by the page on screen.
+  - A `no-referrer` local page's requests to another local origin, in its first 2 s after a site's page, are refused.
+  - Public names can resolve locally, as on the Mac. WebRTC falls outside the filter.
+- **See:** [ADR 0176](../adr/0176-browser-tabs-in-webview2.md), `browser_tab.cpp`, `browser_rules.cpp`, `browser_requests.cpp`, `app/windows/runner/test`.
+
+### Browser tabs on Windows: certificates, sign-in prompts, downloads and permissions
+
+- **Limits:** The runner cancels a certificate WebView2 doesn't trust (`ServerCertificateErrorDetected`), with no way past it; the pane says why from WebView2's status (the probe's self-signed certificate gave `CERTIFICATE_IS_INVALID`). It cancels client certificate requests, Basic authentication prompts (the page shows the server's answer), downloads, Save as, other apps' schemes and screen capture, and denies every permission.
+  - The address bar follows commits as on the Mac (`PageAddress`, from `ContentLoading`). WebView2 loads plain HTTP without an exception; the bar marks it "Not secure" as on the Mac.
+- **See:** [ADR 0176](../adr/0176-browser-tabs-in-webview2.md), `browser_tab_limits.cpp`.
+
+### Browser tabs on Windows: logins, stored site data and Save screenshot
+
+- **Writes:** Tabs use a kept WebView2 profile of their own, `browser`, in `%LOCALAPPDATA%\Nushi.WebView2` (beside the previews' in-private `pages`), apart from Edge's. Tabs share each site's cookies, logins and storage.
+- **Limits:** In ⋯, Clear browsing data clears the whole `browser` profile (`ClearBrowsingDataAll`: cookies, storage, caches, service workers, its history) through a hidden web view of it, whether or not a tab is open. The previews' in-private data is kept only while one is open.
+  - Save screenshot is WebView2's `CapturePreview` of the visible page, written as PNG only where you choose.
+- **Not covered:** Nushi leaves third-party cookies at WebView2's default; the probe didn't check whether it blocks them across sites, as WebKit did.
+- **See:** [ADR 0176](../adr/0176-browser-tabs-in-webview2.md), `browser_tab_calls.cpp`.
+
 ### Pages on Windows: the folder served as a site
 
 Windows gives previews an HTTPS origin. A script can read and send any file under the served folder, including `.env` or `.git/config` through `fetch`.
@@ -193,7 +246,7 @@ Windows gives previews an HTTPS origin. A script can read and send any file unde
 
 ### Pages on Windows: WebView2 and its profile
 
-The Windows runner uses WebView2, the Edge runtime, for file previews and Mermaid diagrams in files and transcripts. Browser tabs open in the default browser as on Linux.
+The Windows runner uses WebView2, the Edge runtime, for file previews, Mermaid diagrams in files and transcripts, and browser tabs (whose profile is [their own](#browser-tabs-on-windows-logins-stored-site-data-and-save-screenshot)).
 
 - **Writes:** The `pages` profile uses `%LOCALAPPDATA%\Nushi.WebView2` beside Nushi's data folder. Chromium adds cache permissions that the daemon rejects inside its own folder.
 - **Limits:** Views use InPrivate mode without browser sign-ins. Site data expires when the last view closes. Without `ICoreWebView2Environment10`, Nushi uses the default browser.
