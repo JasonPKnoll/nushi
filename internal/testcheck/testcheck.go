@@ -68,8 +68,9 @@ func Lacks(tb testing.TB, what string) {
 }
 
 // RunInTempHome is a package's TestMain: its tests run with HOME
-// (USERPROFILE too on Windows) and XDG_CONFIG_HOME empty temp folders,
-// never the user's, which go once they end, XDG_DATA_HOME, XDG_CACHE_HOME
+// (USERPROFILE too on Windows, and LOCALAPPDATA and APPDATA in it, where
+// the daemon's default data folder is) and XDG_CONFIG_HOME empty temp
+// folders, never the user's, which go once they end, XDG_DATA_HOME, XDG_CACHE_HOME
 // and every agent's own home variable (homes) unset, so each falls back
 // into the temp home, and git reads neither the global nor the system
 // config. A test that wants a home with something in it sets its own. Go's
@@ -92,6 +93,8 @@ func RunInTempHome(m *testing.M) {
 	_ = os.Setenv("HOME", home)
 	if runtime.GOOS == "windows" {
 		_ = os.Setenv("USERPROFILE", home)
+		_ = os.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+		_ = os.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	}
 	_ = os.Setenv("XDG_CONFIG_HOME", config)
 	for _, name := range append([]string{"XDG_DATA_HOME", "XDG_CACHE_HOME"}, homes...) {
