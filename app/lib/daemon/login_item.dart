@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/login_item_sync.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart' show startAtLogin;
 import 'package:nushi/settings/settings_rows.dart';
@@ -80,12 +81,13 @@ class _StartAtLoginState extends State<StartAtLogin> {
     final t = NushiTheme.of(context).t;
     final waiting =
         startAtLogin.value && status == LoginItemState.needsApproval;
+    final where = conventions.loginItems;
     return widget.group([
       SettingsRow(
         'Start at login',
         setting: 'startup.startAtLogin',
         description: waiting
-            ? 'Allow Nushi in Login Items to start it.'
+            ? 'Allow Nushi in $where to start it.'
             : 'The daemon starts when you log in, without the app.',
         descriptionColor: waiting ? t.needs : null,
         control: SettingsSwitch(
@@ -95,9 +97,9 @@ class _StartAtLoginState extends State<StartAtLogin> {
       ),
       if (waiting)
         SettingsRow(
-          'Login Items',
+          where,
           control: Button(
-            label: 'Open Login Items…',
+            label: 'Open $where…',
             onPressed: loginItemSync.openSettings,
           ),
         ),
