@@ -57,7 +57,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			t.Setenv("FREEHAND_HOME", c.moved)
 			projects := `{"projects": {}}`
 			if c.trusted {
-				projects = `{"projects": {"` + top + `": "trusted"}}`
+				projects = `{"projects": {"` + testcheck.InJSON(top) + `": "trusted"}}`
 			}
 			testcheck.Write(t, filepath.Join(freehand.Home(), "config.json"), projects)
 			got := about(c.folder, freehand.Trusts(c.folder))

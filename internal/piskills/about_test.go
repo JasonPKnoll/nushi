@@ -53,7 +53,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			t.Run(f.Name+" "+c.name, func(t *testing.T) {
 				t.Setenv(env, c.moved)
 				trust := filepath.Join(k.AgentDir(), "trust.json")
-				testcheck.Write(t, trust, map[bool]string{true: `{"` + folder + `": true}`, false: `{}`}[c.trusted])
+				testcheck.Write(t, trust, map[bool]string{true: `{"` + testcheck.InJSON(folder) + `": true}`, false: `{}`}[c.trusted])
 				got := k.about(folder, k.Trusts(folder))
 				if got["user"] != c.user || got["project"] != c.project {
 					t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
