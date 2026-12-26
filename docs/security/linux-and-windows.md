@@ -375,7 +375,16 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
   - Any program of yours can also show toasts under this id, with Nushi's name and icon and with content Nushi's own never carry: images, buttons, or a link to open. Windows ties the id to no signature, as the Mac ties notifications to the signed app.
 - **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/app_identity.cpp`.
 
+### Notifications on Windows
+
+- **Sends:** The runner hands each toast to Windows in-process through `Windows.UI.Notifications`. As on the Mac, the title names the agent and event. The body holds the chat's title and any failure.
+- **Limits:** The app writes the toast's XML and escapes every text, so agent text can't add images, buttons, sounds or another launch.
+  - It leaves out control characters, caps the title at 200 characters and the body at 600.
+  - Open Notifications… starts Explorer with `ms-settings:notifications`.
+- **Not covered:** Windows keeps toasts in the notification centre, and may show them on the lock screen if your settings allow it.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/alerts.cpp`, `app/lib/alerts/toast_xml.dart`.
+
 ### Not on Windows yet
 
-- **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
+- **Limits:** Start at login has no effect yet. A notification's click opens nothing yet, and the taskbar shows no badge. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).

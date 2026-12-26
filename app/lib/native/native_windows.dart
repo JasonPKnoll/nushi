@@ -16,8 +16,8 @@ import 'package:nushi/web/web_views_windows.dart';
 /// Explorer, the shell's associations, the clipboard and the spell checker
 /// (none without a dictionary for the user's language) through FFI; a
 /// preview's page and the diagrams in WebView2s through the runner's
-/// channel, a browser tab still a placeholder; notifications and Start at
-/// login do nothing for now.
+/// channel, a browser tab still a placeholder; notifications as toasts
+/// the runner shows (ADR 0178); Start at login does nothing for now.
 Native windowsNative() => Native(
   alerts: const WindowsAlertCenter(),
   clipboard: const WindowsClipboardFiles(),
