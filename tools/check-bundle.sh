@@ -1,7 +1,8 @@
 #!/bin/sh
-# Checks a package of the app: a Mac's Nushi.app, or the Linux app's folder
-# (tools/package-linux.sh), told apart by their shape.
-# Usage: [NUSHI_SIGN_SHA256=<hex>] tools/check-bundle.sh <Nushi.app | the Linux package's folder>
+# Checks a package of the app: a Mac's Nushi.app, the Linux app's folder
+# (tools/package-linux.sh) or the Windows app's (tools/package-windows.sh),
+# told apart by their shape.
+# Usage: [NUSHI_SIGN_SHA256=<hex>] tools/check-bundle.sh <Nushi.app | the Linux or Windows package's folder>
 set -eu
 app=$1
 fail() { echo "check-bundle: $*" >&2; exit 1; }
@@ -35,6 +36,26 @@ linux() {
     fail "glibc $glibc is newer than $NUSHI_GLIBC"
   fi
   echo "check-bundle: $app is laid out as Linux's package, version $version"
+}
+
+# The Windows package (ADR 0177), what the installer installs: nushid.exe
+# beside nushi.exe (the app's AppInstall looks there), of the version the
+# app says it is; Mermaid's files, which its diagrams are drawn with (ADR
+# 0134); and the C runtime's DLLs beside them, for a Windows without the
+# Visual C++ runtime.
+windows() {
+  [ -f "$app/nushi.exe" ] || fail "no $app/nushi.exe"
+  [ -f "$app/nushid.exe" ] || fail "no $app/nushid.exe"
+  json=$(cat "$app/data/flutter_assets/version.json" 2>/dev/null) || fail "no data/flutter_assets/version.json"
+  version=$(printf '%s' "$json" | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p')
+  daemon=$("$app/nushid.exe" -version | cut -d ' ' -f 2)
+  [ -n "$version" ] && [ "$daemon" = "$version" ] || fail "nushid.exe is $daemon, the app $version"
+  mermaid=$app/data/flutter_assets/assets/mermaid
+  [ -f "$mermaid/mermaid.html" ] && [ -f "$mermaid/mermaid.min.js" ] || fail "no mermaid.html and mermaid.min.js (go run ./tools/mermaid)"
+  for dll in flutter_windows.dll msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+    [ -f "$app/$dll" ] || fail "no $dll"
+  done
+  echo "check-bundle: $app is laid out as Windows's package, version $version"
 }
 
 # The Mac's: the daemon's helper app where the app looks for it (ADR 0036),
@@ -101,6 +122,8 @@ signed_by() {
 
 if [ -f "$app/Contents/Info.plist" ]; then
   mac
+elif [ -f "$app/nushi.exe" ]; then
+  windows
 elif [ -f "$app/data/flutter_assets/version.json" ] || [ -x "$app/nushi" ]; then
   linux
 else

@@ -1,0 +1,159 @@
+; Nushi's installer for Windows (ADR 0177), built by Inno Setup 6 from
+; tools/package-windows.sh's package, app\build\windows\nushi: the release
+; bundle (nushi.exe, its DLLs, data\) with nushid.exe beside it, as
+; app_install_windows.dart looks for it. It installs for the user who runs
+; it, with no admin rights: the files to %LOCALAPPDATA%\Programs\Nushi, a
+; Start menu shortcut, and the uninstaller's entry in Apps (HKCU). The
+; uninstaller removes what it installed and nothing else: the data folder,
+; %LOCALAPPDATA%\Nushi, and the assistant's home, %USERPROFILE%\.nushi\assistant,
+; stay.
+; Paths here are relative to this file's folder.
+;
+; NUSHI_VERSION is the version (X.Y.Z or X.Y.Z-suffix), set by the script.
+
+#define Version GetEnv("NUSHI_VERSION")
+#if Version == ""
+  #error Set NUSHI_VERSION: tools/package-windows.sh builds this
+#endif
+; The version Windows's file version takes: four numbers, so no suffix.
+#if Pos("-", Version) > 0
+  #define FileVersion Copy(Version, 1, Pos("-", Version) - 1)
+#else
+  #define FileVersion Version
+#endif
+; The app's AppUserModelID, on its shortcut: what Windows groups its windows
+; by on the taskbar and what its notifications name it by. The Mac's bundle
+; id and Linux's application id.
+#define AppUserModelID "com.nushihq.Nushi"
+#define Package "..\..\build\windows\nushi"
+
+[Setup]
+; Never changed: Windows knows the install by it, for upgrades and Apps.
+AppId={{218123F6-E223-4E43-B3EB-4559E4600DA6}
+AppName=Nushi
+AppVersion={#Version}
+AppVerName=Nushi {#Version}
+AppPublisher=Nushi
+AppPublisherURL=https://github.com/afrase/nushi
+AppSupportURL=https://github.com/afrase/nushi/issues
+AppUpdatesURL=https://github.com/afrase/nushi/releases
+VersionInfoVersion={#FileVersion}
+; Per user, never elevated: {autopf} is then %LOCALAPPDATA%\Programs and
+; {autoprograms} the user's Start menu; the uninstaller's entry goes in
+; HKCU. Without PrivilegesRequiredOverridesAllowed there's no asking for an
+; install for everyone.
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\Nushi
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+; x64 only: Flutter builds the app for the machine it builds on.
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+; Windows 10 1809: the daemon's terminals need its ConPTY.
+MinVersion=10.0.17763
+OutputDir=..\..\build\windows
+OutputBaseFilename=nushi-{#Version}-windows-amd64-setup
+SetupIconFile=..\runner\resources\app_icon.ico
+UninstallDisplayIcon={app}\nushi.exe
+UninstallDisplayName=Nushi
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+; nushid -stop-for-setup stops the daemon first (the [Code] below); the
+; Restart Manager then closes anything else holding the files. What starts
+; Nushi again after an upgrade is the last page's Launch Nushi box, ticked
+; unless the user unticks it, and never shown in a silent run.
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Files]
+; This build's nushid, unpacked alone first, stops the old install's
+; daemons (PrepareToInstall): it runs from {tmp}, so it holds no file of
+; the install's, and an older nushid needn't know the subcommand.
+Source: "{#Package}\nushid.exe"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "{#Package}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; The old version's Flutter assets, so none outlives its release.
+Type: filesandordirs; Name: "{app}\data"
+
+[Icons]
+; Started in the home folder, so the app, and the daemon it starts, don't
+; hold the install's folder as their current folder. A daemon started
+; another way may: it's stopped before any file goes all the same.
+Name: "{autoprograms}\Nushi"; Filename: "{app}\nushi.exe"; WorkingDir: "{%USERPROFILE}"; AppUserModelID: "{#AppUserModelID}"
+
+[Run]
+; Through the shortcut, so the app runs with its AppUserModelID.
+Filename: "{autoprograms}\Nushi.lnk"; Description: "{cm:LaunchProgram,Nushi}"; Flags: shellexec nowait postinstall skipifsilent
+
+[Code]
+const
+  { nushid -stop-for-setup's exit codes (cmd/nushid/stopforsetup_windows.go). }
+  SetupStopped = 0;
+  SetupAppOpen = 3;
+
+{ StopInstall runs Daemon (a nushid.exe) with -stop-for-setup on the
+  install's folder until nothing of Nushi's runs from there, asking the
+  user to quit Nushi, or to end a daemon that won't stop, between tries.
+  False when the user cancels. A silent run asks too, and waits, unless it
+  has /SUPPRESSMSGBOXES, which answers Cancel: then it fails at once. A
+  nushid that can't be run at all stops nothing, and the run goes on. }
+function StopInstall(const Daemon: String): Boolean;
+var
+  Code: Integer;
+  Msg: String;
+begin
+  Result := True;
+  while True do
+  begin
+    if not Exec(Daemon, '-stop-for-setup ' + AddQuotes(ExpandConstant('{app}')), '', SW_HIDE,
+      ewWaitUntilTerminated, Code) then
+    begin
+      Log('nushid -stop-for-setup did not run: ' + SysErrorMessage(Code));
+      Exit;
+    end;
+    if Code = SetupStopped then
+      Exit;
+    if Code = SetupAppOpen then
+      Msg := 'Nushi is open. Quit Nushi, then click Retry.'
+    else
+      Msg := 'Nushi''s daemon (nushid.exe) didn''t stop. End it in Task Manager, then click Retry.';
+    if SuppressibleMsgBox(Msg, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  ExtractTemporaryFile('nushid.exe');
+  if not StopInstall(ExpandConstant('{tmp}\nushid.exe')) then
+    Result := 'Nushi is still running, so it wasn''t changed.';
+end;
+
+{ The uninstaller stops the daemon at usUninstall: after the user said yes
+  to removing Nushi and before any file goes. InitializeUninstall would
+  run before that question, stopping chats for an uninstall the user then
+  turns down. Abort there ends the uninstall with nothing removed. }
+procedure StopForUninstall();
+var
+  Daemon: String;
+begin
+  Daemon := ExpandConstant('{app}\nushid.exe');
+  if FileExists(Daemon) then
+    if not StopInstall(Daemon) then
+      Abort;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    StopForUninstall();
+end;

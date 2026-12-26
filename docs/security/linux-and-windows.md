@@ -2,7 +2,7 @@
 
 [Security notes](../security.md)
 
-Nushi ships the Linux app and daemon. The [Windows daemon](../adr/0124-the-daemon-builds-on-windows.md) builds, but neither it nor the [Windows app](../adr/0125-the-app-runs-on-windows.md) ships yet.
+Nushi ships the Linux app and daemon. The [Windows app](../adr/0125-the-app-runs-on-windows.md) and [daemon](../adr/0124-the-daemon-builds-on-windows.md) build into a [per-user installer](updates-and-releases.md#the-windows-installer), still a preview.
 
 ## Linux
 
@@ -334,7 +334,7 @@ The installer runs it before it replaces or removes an install, whose running pr
 - **Limits:** It stops nothing while that folder's `nushi.exe` runs, since the app would start its daemon again. The installer asks you to quit Nushi.
   - It waits 30 s at most, then names what still runs. It never ends a process by force.
   - Processes of other users can't be opened, so it passes over them.
-- **See:** `cmd/nushid/stopforsetup_windows.go`, [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+- **See:** `cmd/nushid/stopforsetup_windows.go`, [ADR 0177](../adr/0177-the-windows-installer.md).
 
 ### Programs and pages the Windows app opens
 

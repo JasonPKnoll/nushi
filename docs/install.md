@@ -1,6 +1,6 @@
 # Installing Nushi
 
-Nushi runs on Macs with Apple silicon and macOS 13 or later. It also runs [on Linux](#on-linux). Nushi doesn't support Windows yet.
+Nushi runs on Macs with Apple silicon and macOS 13 or later. It also runs [on Linux](#on-linux), and as a preview [on Windows](#on-windows).
 
 The relay is the small server that connects your phone to Nushi. You can run it anywhere. See [Remote access](remote.md).
 
@@ -74,6 +74,16 @@ In a terminal, Ctrl with a letter goes to the shell.
 For HTML or PDF previews and browser tabs, click **Open in …** to open the page in your default browser. For diagrams, Nushi shows the source.
 
 On Ubuntu, the Firefox and Chromium snaps can't read hidden folders in your home folder. They can open a page in a project. They can't open a scratch chat's page because Nushi keeps it in the data folder.
+
+## On Windows
+
+Nushi for Windows is a preview: notifications and Start at login don't work yet ([issue 56](https://github.com/afrase/nushi/issues/56)). It needs 64-bit Windows 10 version 1809 or later, or Windows 11, with the WebView2 runtime that Windows includes ([ADR 0177](adr/0177-the-windows-installer.md)).
+
+Download `nushi-X.Y.Z-windows-amd64-setup.exe` and its `.sha256` file from [Releases](https://github.com/afrase/nushi/releases). In PowerShell, compare `(Get-FileHash nushi-X.Y.Z-windows-amd64-setup.exe).Hash` with the first word of the `.sha256` file. The installer isn't signed, so SmartScreen may warn: click **More info**, then **Run anyway**.
+
+The installer needs no admin rights. It installs Nushi for you alone in `%LOCALAPPDATA%\Programs\Nushi` and adds Nushi to the Start menu. To upgrade, run the newer installer. If Nushi is open, the installer asks you to quit it first; it stops the daemon itself.
+
+To uninstall, choose Nushi in **Settings › Apps › Installed apps**, then **Uninstall**. You keep the data folder, `%LOCALAPPDATA%\Nushi`, and the assistant's home, `%USERPROFILE%\.nushi\assistant`.
 
 ## Updates
 
@@ -160,7 +170,7 @@ macOS may ask once more for permission to use a Jira token or a GitHub token you
 
 ## Uninstalling
 
-On Linux, run `~/.local/opt/nushi/install.sh --uninstall`. The following instructions apply to Macs.
+On Linux, run `~/.local/opt/nushi/install.sh --uninstall`. On Windows, see [On Windows](#on-windows). The following instructions apply to Macs.
 
 Uninstalling Nushi closes the app and deletes its Start at login item. The daemon stops within about a minute after you delete the app. This also applies if you drag the app to the Trash.
 

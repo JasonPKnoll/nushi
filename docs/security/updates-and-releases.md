@@ -171,6 +171,22 @@ Unauthenticated GitHub API requests share a limit of 60 per hour per address. An
 - **Not covered:** The archives lack signatures. Each `.sha256` comes from the same release and checks only download integrity.
 - **See:** [ADR 0104](../adr/0104-the-app-runs-on-linux.md).
 
+### The Windows installer
+
+The installer runs as you and never asks for admin rights. Inno Setup builds it in the release's `windows` job.
+
+- **Writes:** The app and daemon go to `%LOCALAPPDATA%\Programs\Nushi`. Each install first deletes that folder's `data` subfolder, so no old assets remain.
+  - The Start menu shortcut is `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Nushi.lnk`. It carries the AppUserModelID `com.nushihq.Nushi` and starts in your home folder.
+  - Apps lists the uninstaller through `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{218123F6-E223-4E43-B3EB-4559E4600DA6}_is1`.
+- **Runs:** Before it changes files, the installer runs its own `nushid.exe` from its temporary folder as [`-stop-for-setup`](linux-and-windows.md#the-installers-stop-nushid--stop-for-setup). The uninstaller runs the installed one, only after you confirm the uninstall and before it removes any file.
+  - The last page's Launch Nushi opens the shortcut. It's ticked by default and skipped in a silent run.
+- **Limits:** The uninstaller removes only what the installer wrote. The data folder `%LOCALAPPDATA%\Nushi` and the assistant's home `%USERPROFILE%\.nushi\assistant` stay.
+  - While Nushi is open, the installer and uninstaller change nothing. A silent run waits on the Retry box unless it has `/SUPPRESSMSGBOXES`, which fails it at once.
+  - Nothing goes under `HKLM` or Program Files. The build job has a read-only token.
+- **Not covered:** The installer lacks a signature, so SmartScreen warns. Its `.sha256` comes from the same release and checks only download integrity.
+  - Any program of yours can change the installed files, as with the Linux tarball.
+- **See:** [ADR 0177](../adr/0177-the-windows-installer.md), `app/windows/packaging/nushi.iss`, `tools/package-windows.sh`.
+
 ### A daemon whose executable is gone
 
 - **Limits:** The daemon stops if two checks 30 s apart both find its executable missing.

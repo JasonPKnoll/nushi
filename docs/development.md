@@ -202,6 +202,8 @@ Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR
 
 Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
 
+To build the installer as the release does, install Inno Setup 6 and run `tools/release.sh X.Y.Z windows` in Git Bash (ADR 0177). It writes `dist/nushi-X.Y.Z-windows-amd64-setup.exe`. Set `ISCC` if `ISCC.exe` isn't in `C:\Program Files (x86)\Inno Setup 6`. Installing it changes your Start menu and Apps.
+
 From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart`. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
 
 ## Install, releases, logs

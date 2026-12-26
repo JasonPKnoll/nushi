@@ -93,7 +93,7 @@ Declare native interfaces beside their callers, for example `speller.dart`, `ale
 | [Lint](../development.md#lint) | `lint`, `design-check`, `native-edge`, `flutter-ui`, `dartcheck`, `go-rules` |
 | [CI](../development.md#ci) | `check`, `ci-changes.sh`, `test-shards`, `stress`, `twins` |
 | Fixtures and comparisons | `claude-record`, `fakemodel`, `golden-diff` |
-| Packaging | `webbuild`, `mermaid`, `icongen`, `check-bundle.sh`, `package-linux.sh`, `linux-channels.sh`, `linux-smoke.sh`, `release.sh`, `cask.sh` |
+| Packaging | `webbuild`, `mermaid`, `icongen`, `check-bundle.sh`, `package-linux.sh`, `package-windows.sh`, `linux-channels.sh`, `linux-smoke.sh`, `release.sh`, `cask.sh` |
 
 See [documentation conventions](conventions.md#docs) for `docs/`. Edit `wiki/` here. `.github/workflows/wiki.yml` publishes it from `main`. `make screenshots` uses invented data in `app/test/screenshots/` to generate `images/`. `.github/workflows/site.yml` publishes `site/` with `docs/images` and `docs/brand`. Leave `history/` frozen.
 
