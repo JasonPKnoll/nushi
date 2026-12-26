@@ -1,22 +1,149 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:nushi/daemon/login_item.dart';
+import 'package:nushi/daemon/registry_windows.dart';
+import 'package:nushi/native/shell_windows.dart';
 
-/// Windows starts no daemon at login yet (ADR 0125; a Run key or a
-/// Startup folder shortcut later): no call has an answer, so Settings
-/// doesn't show Start at login.
+/// What starts the daemon at login on Windows (ADR 0180): the value
+/// [entryName] of the user's Run key ([runKey]), which Windows runs as
+/// you log in: [runValue], the app's own `nushi.exe` with `-login`, which
+/// starts the `nushid.exe` beside it and shows no window
+/// (`windows/runner/login_start.cpp`). It's there while on, and deleted to
+/// turn it off. Only Nushi's value ([isNushis]) is written over or
+/// deleted: another of that name is left alone and is off. Nushi's naming
+/// another copy's `nushi.exe` is on while that file is there, as Windows
+/// still starts it (turning it on writes this one's), and off once it's
+/// gone. Startup apps (Settings, Task Manager) turns an entry off without
+/// deleting it, in [approvedKey], which Nushi never writes: while it says
+/// off, Nushi's entry needs approval, as the Mac's Login Items do.
 class WindowsLoginItem implements LoginItem {
-  const new();
+  /// A test passes the [app] the entry starts (else the app's own
+  /// program), the [registry] (else the user's), and what opens Startup
+  /// apps in [openStartupApps].
+  new({
+    String? app,
+    this.registry = const WindowsRegistry(),
+    this.openStartupApps = _openStartupApps,
+  }) : app = app ?? Platform.resolvedExecutable;
+
+  /// The `nushi.exe` the entry starts.
+  final String app;
+
+  /// Where the entry is.
+  final Registry registry;
+
+  /// Opens Startup apps in Windows's Settings.
+  final Future<void> Function() openStartupApps;
 
   @override
-  Future<LoginItemState?> status() async => null;
+  Future<LoginItemState?> status() async => _answer();
 
   @override
-  Future<LoginItemState?> set({required bool on}) async => null;
+  Future<LoginItemState?> set({required bool on}) async {
+    final command = _command();
+    final nushis = command == null || isNushis(command);
+    if (on && nushis) {
+      registry.writeString(runKey, entryName, runValue(app));
+    } else if (!on && command != null && nushis) {
+      registry.delete(runKey, entryName);
+    }
+    return _state();
+  }
 
+  /// Opens Startup apps, where an entry turned off there is turned on.
   @override
-  Future<LoginItemState?> openSettings() async => null;
+  Future<LoginItemState?> openSettings() async {
+    await openStartupApps();
+    return _answer();
+  }
+
+  /// The state, none when the registry can't be read.
+  LoginItemState? _answer() {
+    try {
+      return _state();
+    } on RegistryException {
+      return null;
+    }
+  }
+
+  LoginItemState _state() {
+    final program = switch (_command()) {
+      final command? => nushiProgram(command),
+      null => null,
+    };
+    // Windows's paths are the same in any case. Another copy's program
+    // still there is what Windows starts at login.
+    final starts =
+        program != null &&
+        (program.toLowerCase() == app.toLowerCase() ||
+            File(program).isAbsolute && File(program).existsSync());
+    if (!starts) return LoginItemState.off;
+    final approved = registry.read(approvedKey, entryName);
+    final turnedOff =
+        approved != null &&
+        approved.type == _regBinary &&
+        approved.data.isNotEmpty &&
+        approved.data.first.isOdd;
+    return turnedOff ? LoginItemState.needsApproval : LoginItemState.on;
+  }
+
+  /// The entry's command line, null when there's none; "" for a value
+  /// that isn't a string, so never Nushi's.
+  String? _command() {
+    final value = registry.read(runKey, entryName);
+    if (value == null) return null;
+    if (value.type != _regSz && value.type != _regExpandSz) return '';
+    final bytes = ByteData.sublistView(value.data);
+    final units = [
+      for (var i = 0; i + 1 < bytes.lengthInBytes; i += 2)
+        bytes.getUint16(i, Endian.little),
+    ];
+    final end = units.indexOf(0);
+    return String.fromCharCodes(end < 0 ? units : units.sublist(0, end));
+  }
 }
+
+/// The user's Run key, under HKEY_CURRENT_USER.
+const runKey = r'Software\Microsoft\Windows\CurrentVersion\Run';
+
+/// Where Startup apps keeps whether each of the Run key's entries is
+/// turned on, by its name: a binary value whose first byte is odd while
+/// off (03; 02 on).
+const approvedKey =
+    r'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+
+/// The entry's name, as Linux's autostart entry is called.
+const entryName = 'Nushi daemon';
+
+/// The command line that starts [app] at login: its path quoted whole,
+/// as a program's with a space must be, and `-login`, its one argument.
+String runValue(String app) => '"$app" -login';
+
+/// Whether [command], a Run key's entry, is Nushi's (see [nushiProgram]).
+bool isNushis(String command) => nushiProgram(command) != null;
+
+/// The program of [command], a Run key's entry, when it's Nushi's: a
+/// `nushi.exe` in any case, quoted or not, with `-login` alone, written so
+/// exactly, as the runner reads it; null for another.
+String? nushiProgram(String command) {
+  final match = _nushis.firstMatch(command);
+  final program = match?.group(1) ?? match?.group(2);
+  if (program == null) return null;
+  final name = program.split(RegExp(r'[\\/]')).last.toLowerCase();
+  return name == 'nushi.exe' ? program : null;
+}
+
+final _nushis = RegExp(r'^\s*(?:"([^"]+)"|([^\s"]+))\s+-login\s*$');
+
+/// Settings' Startup apps, through Explorer, as the app opens mailto:.
+Future<void> _openStartupApps() =>
+    startOutside(systemProgram('explorer.exe'), ['ms-settings:startupapps']);
+
+/// REG_SZ, REG_EXPAND_SZ and REG_BINARY.
+const _regSz = 1;
+const _regExpandSz = 2;
+const _regBinary = 3;
 
 /// A registry value as it's stored: its `type` (REG_SZ is 1, REG_BINARY
 /// 3) and its bytes, `data`.

@@ -326,6 +326,21 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
+### Start at login on Windows
+
+Start at login adds an entry to your Run key, which Windows runs as you each time you log in. Anything running as you can change it or the program it names.
+
+- **Writes:** Start at login sets `Nushi daemon` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` to `"<folder>\nushi.exe" -login`, the app's own path quoted whole, and deletes it when turned off.
+  - The app writes or deletes it at startup and when `startup.startAtLogin` changes. As on Mac and Linux, a deletion by hand since the last check updates the setting.
+  - It only writes over or deletes a value of that name whose program is a `nushi.exe` with `-login` alone. Any other value there is left as it is.
+  - An entry naming another copy's `nushi.exe` that's still there counts as on, and keeps starting that copy at login until you turn the switch off, or off and on in the copy you want.
+- **Reads:** It reads the same name under `Explorer\StartupApproved\Run`, where Startup apps keeps an entry turned off, and never writes there.
+- **Runs:** At login, `nushi.exe -login` starts only the `nushid.exe` in its own folder, never from `PATH`. See [How the Windows app starts and stops the daemon](#how-the-windows-app-starts-and-stops-the-daemon).
+  - Open Startup apps runs `explorer.exe ms-settings:startupapps` from `%SystemRoot%`.
+- **Not covered:** A copy of Nushi in a folder another account can write lets that account choose what runs at your login.
+  - Deleting the app leaves the value, as no uninstaller removes it yet: Windows tries it at each login, and a `nushi.exe` put at that path later runs then. Turn Start at login off before you delete the app.
+- **See:** [ADR 0180](../adr/0180-start-at-login-on-windows-is-a-run-key-value.md).
+
 ### Programs and pages the Windows app opens
 
 - **Runs:** The app starts each program separately with its own environment minus Nushi variables. It uses full paths under `%SystemRoot%` for these system programs and never searches `PATH` for them.
@@ -369,5 +384,5 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 
 ### Not on Windows yet
 
-- **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
+- **Limits:** Notifications have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).

@@ -9,9 +9,10 @@ import 'package:nushi/settings/settings.dart' show startAtLogin;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// What starts the daemon at login (ADR 0036, 0104): on the Mac, the
-/// app's launch agent (`login_item_macos.dart`); on Linux, an XDG
-/// autostart entry (`login_item_linux.dart`). Each call answers its state
+/// What starts the daemon at login (ADR 0036, 0104, 0180): on the Mac,
+/// the app's launch agent (`login_item_macos.dart`); on Linux, an XDG
+/// autostart entry (`login_item_linux.dart`); on Windows, a value of the
+/// user's Run key (`login_item_windows.dart`). Each call answers its state
 /// after it.
 abstract interface class LoginItem {
   /// Its state.
