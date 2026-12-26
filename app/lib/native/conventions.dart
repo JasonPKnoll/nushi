@@ -86,7 +86,7 @@ const windowsConventions = Conventions(
   system: 'Windows',
   machine: 'PC',
   keyring: 'Credential Manager',
-  badge: 'taskbar badge',
+  badge: 'Taskbar badge',
   altGr: true,
 );
 

@@ -10,8 +10,8 @@ import 'package:nushi/settings/settings.dart';
 /// What posts notifications and badges the app's icon (ADR 0097): on the
 /// Mac, its Notification Center and Dock (`alerts_macos.dart`); on Linux,
 /// the desktop's notification service and launcher (`alerts_linux.dart`,
-/// ADR 0104); on Windows, toasts the runner shows (`alerts_windows.dart`,
-/// ADR 0178).
+/// ADR 0104); on Windows, toasts the runner shows and the taskbar
+/// button's overlay (`alerts_windows.dart`, ADR 0178).
 abstract interface class AlertCenter {
   /// Posts a notification named [id] (one posted with the same id takes
   /// the place of the one before) for chat [chat], with [title] over

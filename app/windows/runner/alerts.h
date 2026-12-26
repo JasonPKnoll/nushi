@@ -1,8 +1,8 @@
 #ifndef RUNNER_ALERTS_H_
 #define RUNNER_ALERTS_H_
 
-#include <flutter/binary_messenger.h>
 #include <flutter/encodable_value.h>
+#include <flutter/flutter_engine.h>
 #include <flutter/method_channel.h>
 #include <windows.h>
 
@@ -10,19 +10,22 @@
 #include <optional>
 #include <string>
 
+#include "taskbar_badge.h"
 #include "toast_clicks.h"
 #include "toasts.h"
 
 // Nushi's notifications on Windows (ADR 0178), answering the
 // `nushi/alerts` channel (`alerts_windows.dart`): toasts under the
-// process's AppUserModelID (`app_identity.h`), and their clicks, which
-// bring |window| to the front and are sent to the app as "open" once it
-// listens. A click that came before the app first listened (one that
-// started Nushi) waits for it, the last one only.
+// process's AppUserModelID (`app_identity.h`), their clicks, which bring
+// the window to the front and are sent to the app as "open" once it
+// listens, and the taskbar button's badge. A click that came before the
+// app first listened (one that started Nushi) waits for it, the last one
+// only.
 class Alerts {
  public:
-  // Answers `nushi/alerts` on |messenger| for the top-level |window|.
-  Alerts(flutter::BinaryMessenger* messenger, HWND window);
+  // Answers `nushi/alerts` on |engine|'s messenger for the top-level
+  // |window|.
+  Alerts(flutter::FlutterEngine* engine, HWND window);
   ~Alerts();
 
   Alerts(const Alerts&) = delete;
@@ -40,6 +43,7 @@ class Alerts {
   HWND window_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   Toasts toasts_;
+  TaskbarBadge badge_;
   bool listening_ = false;
   bool listened_ = false;
   std::optional<std::string> waiting_;

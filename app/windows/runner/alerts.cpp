@@ -59,12 +59,13 @@ void Failed(flutter::MethodResult<EncodableValue>& result, HRESULT hr) {
 
 }  // namespace
 
-Alerts::Alerts(flutter::BinaryMessenger* messenger, HWND window)
+Alerts::Alerts(flutter::FlutterEngine* engine, HWND window)
     : window_(window),
       channel_(std::make_unique<flutter::MethodChannel<EncodableValue>>(
-          messenger, "nushi/alerts",
+          engine->messenger(), "nushi/alerts",
           &flutter::StandardMethodCodec::GetInstance())),
-      toasts_(NushiIdentity().id) {
+      toasts_(NushiIdentity().id),
+      badge_(engine->GetRegistrarForPlugin("NushiTaskbarBadge"), window) {
   channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<EncodableValue>& call, Result result) {
         Handle(call, std::move(result));
@@ -104,6 +105,27 @@ void Alerts::Handle(const flutter::MethodCall<EncodableValue>& call,
     const auto* group = std::get_if<std::string>(args);
     if (group == nullptr) return result->Error("bad-args", "No group");
     hr = toasts_.Clear(Wide(*group));
+  } else if (method == "badge") {
+    const auto* map = std::get_if<EncodableMap>(args);
+    if (map == nullptr) return result->Error("bad-args", "No badge");
+    std::wstring description = Text(*map, "description").value_or(L"");
+    if (description.empty()) {
+      badge_.Clear();
+    } else {
+      auto size = map->find(EncodableValue("size"));
+      auto pixels = map->find(EncodableValue("pixels"));
+      const int32_t* side = size == map->end()
+                                ? nullptr
+                                : std::get_if<int32_t>(&size->second);
+      const auto* bytes = pixels == map->end()
+                              ? nullptr
+                              : std::get_if<std::vector<uint8_t>>(
+                                    &pixels->second);
+      if (side == nullptr || bytes == nullptr) {
+        return result->Error("bad-args", "No picture");
+      }
+      hr = badge_.Show(*side, *bytes, description);
+    }
   } else if (method == "listen") {
     const auto* on = std::get_if<bool>(args);
     if (on == nullptr) return result->Error("bad-args", "No switch");

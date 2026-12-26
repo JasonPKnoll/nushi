@@ -1,18 +1,24 @@
 import 'package:flutter/services.dart';
 
 import 'package:nushi/alerts/alerts.dart';
+import 'package:nushi/alerts/taskbar_badge.dart';
 import 'package:nushi/alerts/toast_xml.dart';
 import 'package:nushi/native/shell_windows.dart';
 
 /// The runner's side of notifications (`windows/runner/alerts.cpp`).
 const _channel = MethodChannel('nushi/alerts');
 
+/// The badges asked for so far: a badge drawn after a later one was asked
+/// for is dropped, so the taskbar ends with the last.
+var _badges = 0;
+
 /// Windows's notifications: toasts the runner shows under Nushi's own
 /// AppUserModelID (ADR 0178), each written here as the XML Windows reads
 /// (`toast_xml.dart`). A toast is named by a tag (its id's) in a group
 /// (its chat's), the pair Windows replaces one by, so one posted with the
 /// same id takes the place of the one before, and a chat's are taken back
-/// together; a click opens its chat (the toast's launch). Windows asks no
+/// together; a click opens its chat (the toast's launch), and the count
+/// of chats that need you is the taskbar button's badge. Windows asks no
 /// permission: the user turns an app's toasts off in its settings, which
 /// Settings › General then says.
 class WindowsAlertCenter implements AlertCenter {
@@ -47,8 +53,26 @@ class WindowsAlertCenter implements AlertCenter {
   Future<void> clear(String chat) =>
       _channel.invokeMethod<void>('clear', toastKey(chat));
 
+  /// The count drawn here (`taskbar_badge.dart`) at the window's scale,
+  /// which the runner sets as the taskbar button's overlay; '' takes it
+  /// away.
   @override
-  Future<void> badge(String label) async {}
+  Future<void> badge(String label) async {
+    final mine = ++_badges;
+    if (label.isEmpty) {
+      await _channel.invokeMethod<void>('badge', {'description': ''});
+      return;
+    }
+    final view = ServicesBinding.instance.platformDispatcher.views.firstOrNull;
+    final size = badgeSize(view?.devicePixelRatio ?? 1);
+    final pixels = await badgePixels(label, size);
+    if (mine != _badges) return;
+    await _channel.invokeMethod<void>('badge', {
+      'description': badgeDescription(label),
+      'size': size,
+      'pixels': pixels,
+    });
+  }
 
   /// The runner answers "allowed", "denied", or nothing when Windows
   /// doesn't say.
