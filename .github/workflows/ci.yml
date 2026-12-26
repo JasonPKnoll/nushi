@@ -597,9 +597,9 @@ jobs:
           go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
           go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
 
-  # The Windows app built (ADR 0125), build only: CI's one compile of its C++ runner (WebView2's host, ADR 0134),
-  # whose first build fetches WebView2's pinned SDK. Nothing of it runs here. Unmeasured yet: 30, as the Linux
-  # package's cold build.
+  # The Windows app built (ADR 0125): CI's one compile of its C++ runner (WebView2's host, ADR 0134), whose first
+  # build fetches WebView2's pinned SDK, and the test of its browser tab's rules; nothing else of it runs here.
+  # Unmeasured yet: 30, as the Linux package's cold build.
   windows-app:
     name: App build (Windows)
     needs: changes
@@ -622,6 +622,14 @@ jobs:
       - *flutter
       - working-directory: app
         run: flutter build windows
+      # The runner's rules for a browser tab (ADR 0176), in a console program of their own, against the hosts
+      # browser_local_test.dart checks too.
+      - if: ${{ !cancelled() }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S app/windows/runner/test -B build/runner-test
+          cmake --build build/runner-test --config Release
+          ctest --test-dir build/runner-test -C Release --output-on-failure
 
   # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
   # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.

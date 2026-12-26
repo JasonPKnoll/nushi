@@ -202,6 +202,8 @@ Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR
 
 Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
 
+The App build (Windows) job also tests the runner's browser tab rules (ADR 0176) against `app/test/browser_local_hosts.txt`, the list `browser_local_test.dart` reads: `cmake -S app/windows/runner/test -B build/runner-test`, `cmake --build build/runner-test --config Release`, then `ctest --test-dir build/runner-test -C Release`.
+
 From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart`. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
 
 ## Install, releases, logs
