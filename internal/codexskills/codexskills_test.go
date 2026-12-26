@@ -91,7 +91,7 @@ func TestListReadsEachRoot(t *testing.T) {
 	link(t, filepath.Join(elsewhere, "file.md"), filepath.Join(top, ".agents", "skills", "linkedfile", "SKILL.md"))
 	link(t, elsewhere, filepath.Join(deeper, ".agents")) // a linked root
 	testcheck.Write(t, filepath.Join(codexHome, "config.toml"), "# mine\n[[skills.config]]\nname = \"everyday\"\nenabled = false\n\n[[skills.config]]\npath = \""+
-		filepath.Join(top, ".codex", "skills", "codexonly", "SKILL.md")+"\"\nenabled = false\n")
+		basic(filepath.Join(top, ".codex", "skills", "codexonly", "SKILL.md"))+"\"\nenabled = false\n")
 
 	got, err := Codex{}.List(context.Background(), deeper)
 	if err != nil {
