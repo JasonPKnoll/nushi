@@ -36,7 +36,7 @@ func listed(t *testing.T, base, folder string) (string, string) {
 	var got []string
 	for _, r := range runs {
 		if rel, ok := strings.CutPrefix(r.File, base); ok {
-			got = append(got, rel)
+			got = append(got, filepath.ToSlash(rel))
 		}
 	}
 	return strings.Join(slices.Compact(got), " "), key
@@ -306,7 +306,7 @@ func TestALinkIntoWhatTheCardShowsIsRemembered(t *testing.T) {
 		testcheck.NoErr(t, err)
 		i := slices.IndexFunc(runs, func(r model.FolderRun) bool { return r.File == at })
 		if i < 0 || key == "" || key != tr.Key(folder) || runs[i].What != "Loaded by opencode" ||
-			!strings.Contains(runs[i].Command, "a link to "+link[1]+", which opencode follows to "+filepath.Join(folder, ".agents", "skills")) {
+			!strings.Contains(runs[i].Command, "a link to "+filepath.FromSlash(link[1])+", which opencode follows to "+filepath.Join(folder, ".agents", "skills")) {
 			t.Errorf("%s: runs %v, key %q", at, runs, key)
 		}
 		testcheck.Write(t, skill, "a skill that changed")
