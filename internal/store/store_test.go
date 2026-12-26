@@ -48,7 +48,7 @@ func TestStateSurvivesANewStore(t *testing.T) {
 		for _, e := range entries {
 			fi, err := e.Info()
 			testcheck.NoErr(t, err)
-			if !e.IsDir() && (!strings.HasSuffix(e.Name(), ".json") || fi.Mode().Perm() != 0o600) {
+			if !e.IsDir() && (!strings.HasSuffix(e.Name(), ".json") || testcheck.ModeBits && fi.Mode().Perm() != 0o600) {
 				t.Errorf("%s: %s, mode %v", sub, e.Name(), fi.Mode().Perm())
 			}
 		}

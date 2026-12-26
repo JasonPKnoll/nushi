@@ -42,15 +42,17 @@ func TestSessionsKept(t *testing.T) {
 	if err := s.DeleteSession("a"); err == nil {
 		t.Error("deleted a session that was gone")
 	}
-	testcheck.NoErr(t, os.Chmod(filepath.Join(dir, "sessions"), 0o500)) // its new file can't be made
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "sessions"), 0o700) })
-	if err := s.SaveSession(model.ChatRecord{ID: "b", Title: "B3"}); err == nil {
-		t.Fatal("wrote in a folder it can't")
+	if testcheck.ModeBits { // Windows writes in a folder whatever its read-only attribute
+		testcheck.NoErr(t, os.Chmod(filepath.Join(dir, "sessions"), 0o500)) // its new file can't be made
+		t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "sessions"), 0o700) })
+		if err := s.SaveSession(model.ChatRecord{ID: "b", Title: "B3"}); err == nil {
+			t.Fatal("wrote in a folder it can't")
+		}
+		if got := titles(); !slices.Equal(got, []string{"b:B2"}) {
+			t.Errorf("deleted, then a failed save: %q", got)
+		}
+		testcheck.NoErr(t, os.Chmod(filepath.Join(dir, "sessions"), 0o700))
 	}
-	if got := titles(); !slices.Equal(got, []string{"b:B2"}) {
-		t.Errorf("deleted, then a failed save: %q", got)
-	}
-	testcheck.NoErr(t, os.Chmod(filepath.Join(dir, "sessions"), 0o700))
 	if got, err := New(dir).Sessions(); err != nil || len(got) != 2 { // b and c, from the files
 		t.Errorf("a new store: %+v, %v", got, err)
 	}
@@ -152,18 +154,20 @@ func TestUnreadableSessionFiles(t *testing.T) {
 	for name, body := range files {
 		testcheck.Write(t, filepath.Join(sessions, name), body)
 	}
-	if os.Geteuid() != 0 { // root reads a file whatever its mode
+	locks := os.Geteuid() != 0 && testcheck.ModeBits // root reads a file whatever its mode, Windows whatever its read-only attribute
+	if locks {
 		testcheck.NoErr(t, os.Chmod(filepath.Join(sessions, "locked.json"), 0))
 	}
 	s := New(dir)
 	got, err := s.Sessions()
 	testcheck.NoErr(t, err)
-	if len(got) != 1 || got[0].ID != "shape" || got[0].Title != "Kept" || got[0].SessionID != "s" {
-		t.Errorf("sessions: %+v", got)
+	want, read := []string{"a/b c", "broken", "locked"}, 1
+	if !locks {
+		want, read = []string{"a/b c", "broken"}, 2 // locked.json read too
 	}
-	want := []string{"a/b c", "broken", "locked"}
-	if os.Geteuid() == 0 {
-		want = []string{"a/b c", "broken"}
+	if i := slices.IndexFunc(got, func(r model.ChatRecord) bool { return r.ID == "shape" }); len(got) != read || i < 0 ||
+		got[i].Title != "Kept" || got[i].SessionID != "s" {
+		t.Errorf("sessions: %+v", got)
 	}
 	if u := s.Unreadable(); !slices.Equal(u, want) {
 		t.Errorf("unreadable %q, want %q", u, want)
