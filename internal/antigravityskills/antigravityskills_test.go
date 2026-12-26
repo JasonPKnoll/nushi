@@ -47,7 +47,8 @@ func TestList(t *testing.T) {
 	for _, s := range l.Skills {
 		got = append(got, s.Source+":"+s.Name+":"+strings.TrimPrefix(s.Path, filepath.Dir(top))+":"+s.State)
 	}
-	want := []string{"shared:tidy:/repo/pkg/.agents/skills/tidy:on", "project:lint:/repo/.agent/skills/lint:on", "user:notes:" + filepath.Join(gemini, "skills", "notes") + ":on",
+	in := filepath.FromSlash // the repository's, below the folder above it
+	want := []string{"shared:tidy:" + in("/repo/pkg/.agents/skills/tidy") + ":on", "project:lint:" + in("/repo/.agent/skills/lint") + ":on", "user:notes:" + filepath.Join(gemini, "skills", "notes") + ":on",
 		"system:guide:" + filepath.Join(gemini, "antigravity-cli", "builtin", "skills", "guide_dir") + ":on"}
 	if !slices.Equal(got, want) {
 		t.Errorf("listed\n%v\nwant\n%v", got, want)
