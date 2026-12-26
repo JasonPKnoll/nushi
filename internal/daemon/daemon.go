@@ -119,8 +119,8 @@ type Daemon struct {
 func (d *Daemon) CloseChats() { d.closeChats() }
 
 // Close stops remote access and the devices' server, then CloseChats if
-// it hasn't run, then what follows the events. Calling it again does
-// nothing.
+// it hasn't run, then what follows the events, and lets go of the
+// transcript copies' folder. Calling it again does nothing.
 func (d *Daemon) Close() { d.close() }
 
 // Start builds the daemon on its data folder dir from the leaves, the API
@@ -268,6 +268,9 @@ func Start(ctx context.Context, dir, token string, l Leaves) (*Daemon, error) {
 			stopDevices() // stopping: nothing is left to tell
 			closeChats()
 			unfollow()
+			// The copies' folder, which Windows removes nothing of while
+			// it is held; no chat writes a copy once they've closed.
+			_ = copies.Close()
 		})}, nil
 }
 
