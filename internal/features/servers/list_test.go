@@ -21,7 +21,7 @@ func TestListLooksUpProgramsOutsideTheLock(t *testing.T) {
 	row(t, s, "web", Running)
 	// web's entry goes, its server stays: its row comes from the second loop.
 	file := `{"version": "0.0.1", "configurations": [` + entry("docs", freePort(t)) + `]}`
-	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"), strings.ReplaceAll(file, "$SERVER", fakeServer))
+	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"), strings.ReplaceAll(file, "$SERVER", inJSON(fakeServer)))
 
 	looking, hold := make(chan struct{}), make(chan struct{})
 	var once sync.Once
