@@ -39,7 +39,7 @@ func TestRewrite(t *testing.T) {
 		}
 		fi, err := os.Lstat(file)
 		testcheck.NoErr(t, err)
-		if b, _ := os.ReadFile(file); string(b) != "new" || fi.Mode() != c.mode {
+		if b, _ := os.ReadFile(file); string(b) != "new" || !fi.Mode().IsRegular() || (testcheck.ModeBits && fi.Mode() != c.mode) {
 			t.Errorf("%s: %q, %v", c.name, b, fi.Mode())
 		}
 		if c.file != "" {
@@ -48,7 +48,7 @@ func TestRewrite(t *testing.T) {
 			}
 		}
 	}
-	if fi, _ := os.Stat(filepath.Join(dir, "new")); fi.Mode().Perm() != 0o700 {
+	if fi, _ := os.Stat(filepath.Join(dir, "new")); testcheck.ModeBits && fi.Mode().Perm() != 0o700 {
 		t.Errorf("a new folder is %v", fi.Mode())
 	}
 	leftovers(t, dir, filepath.Join(dir, "dotfiles"))
@@ -84,7 +84,7 @@ func TestReplaceIn(t *testing.T) {
 	testcheck.NoErr(t, ReplaceIn(root, "in/settings.json", []byte("new"), 0o644))
 	fi, err := os.Stat(filepath.Join(dir, "in", "settings.json"))
 	testcheck.NoErr(t, err)
-	if b, _ := os.ReadFile(filepath.Join(dir, "in", "settings.json")); string(b) != "new" || fi.Mode().Perm() != 0o644 {
+	if b, _ := os.ReadFile(filepath.Join(dir, "in", "settings.json")); string(b) != "new" || (testcheck.ModeBits && fi.Mode().Perm() != 0o644) {
 		t.Errorf("%q, %v", b, fi.Mode())
 	}
 	if err := ReplaceIn(root, "out/settings.json", []byte("new"), 0o644); err == nil {
@@ -106,7 +106,7 @@ func TestStage(t *testing.T) {
 	testcheck.NoErr(t, err)
 	fi, err := os.Stat(s.Name())
 	testcheck.NoErr(t, err)
-	if b, _ := os.ReadFile(path); string(b) != "old" || filepath.Dir(s.Name()) != dir || fi.Mode().Perm() != 0o751 {
+	if b, _ := os.ReadFile(path); string(b) != "old" || filepath.Dir(s.Name()) != dir || (testcheck.ModeBits && fi.Mode().Perm() != 0o751) {
 		t.Fatalf("staged %s (%v) beside %q", s.Name(), fi.Mode(), b)
 	}
 	s.Discard()
@@ -119,7 +119,7 @@ func TestStage(t *testing.T) {
 	testcheck.NoErr(t, s.Commit())
 	fi, err = os.Stat(path)
 	testcheck.NoErr(t, err)
-	if b, _ := os.ReadFile(path); string(b) != "new" || fi.Mode().Perm() != 0o751 {
+	if b, _ := os.ReadFile(path); string(b) != "new" || (testcheck.ModeBits && fi.Mode().Perm() != 0o751) {
 		t.Errorf("committed: %q, %v", b, fi.Mode())
 	}
 	leftovers(t, dir)

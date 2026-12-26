@@ -591,10 +591,9 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave
-          go test ./internal/transcripts ./internal/daemon ./internal/anteskills ./internal/antetrust ./internal/ompskills ./internal/filewatch
+          go test ./internal/transcripts ./internal/daemon ./internal/anteskills ./internal/antetrust ./internal/ompskills ./internal/filewatch ./internal/atomicfile
           go test -run '^TestPipe' ./internal/agentproc
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
-          go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
           go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
 
   # The Windows app built (ADR 0125), build only: CI's one compile of its C++ runner (WebView2's host, ADR 0134),
