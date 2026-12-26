@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 type agent struct {
@@ -34,15 +35,15 @@ func (s *store) TrustFolder(k string) error        { s.keys = append(s.keys, k);
 func TestCheckFindsStartAnywaysKey(t *testing.T) {
 	a, st := &agent{key: "k1"}, &store{}
 	s := New(map[string]Agent{"x": a}, st)
-	if runs, key, err := s.Check("x", "/f"); err != nil || len(runs) != 1 || key != "k1" {
+	if runs, key, err := s.Check("x", testcheck.Abs("/f")); err != nil || len(runs) != 1 || key != "k1" {
 		t.Fatalf("runs %v, key %q, %v", runs, key, err)
 	}
 	st.keys = []string{"k1"}
-	if runs, key, err := s.Check("x", "/f"); err != nil || len(runs) != 0 || key != "" {
+	if runs, key, err := s.Check("x", testcheck.Abs("/f")); err != nil || len(runs) != 0 || key != "" {
 		t.Errorf("a folder started anyway: runs %v, key %q, %v", runs, key, err)
 	}
 	a.key = ""
-	if runs, _, _ := s.Check("x", "/f"); len(runs) != 1 {
+	if runs, _, _ := s.Check("x", testcheck.Abs("/f")); len(runs) != 1 {
 		t.Error("a folder without a key was trusted")
 	}
 }
@@ -52,20 +53,20 @@ func TestCheckFindsStartAnywaysKey(t *testing.T) {
 func TestTrustKeepsWhatTheCardShowed(t *testing.T) {
 	a, st := &agent{key: "k1"}, &store{}
 	s := New(map[string]Agent{"x": a}, st)
-	_, key, err := s.Check("x", "/f")
+	_, key, err := s.Check("x", testcheck.Abs("/f"))
 	if err != nil || key != "k1" {
 		t.Fatalf("key %q, %v", key, err)
 	}
 	a.key = "k2" // the folder changed after the card showed
-	if err := s.Trust("x", "/f", key); !errors.Is(err, ErrChanged) || len(st.keys) > 0 {
+	if err := s.Trust("x", testcheck.Abs("/f"), key); !errors.Is(err, ErrChanged) || len(st.keys) > 0 {
 		t.Errorf("trusted a folder that changed since its card: %v %v", err, st.keys)
 	}
 	a.key = ""
-	if err := s.Trust("x", "/f", ""); !errors.Is(err, ErrChanged) || len(st.keys) > 0 {
+	if err := s.Trust("x", testcheck.Abs("/f"), ""); !errors.Is(err, ErrChanged) || len(st.keys) > 0 {
 		t.Errorf("kept a folder without a key: %v", st.keys)
 	}
 	a.key = "k1"
-	if err := s.Trust("x", "/f", "k1"); err != nil || len(st.keys) != 1 {
+	if err := s.Trust("x", testcheck.Abs("/f"), "k1"); err != nil || len(st.keys) != 1 {
 		t.Errorf("%v %v", err, st.keys)
 	}
 }
@@ -80,22 +81,22 @@ const c1, c2 = "1111111111111111111111111111111111111111", "22222222222222222222
 func TestAPullRequestsHead(t *testing.T) {
 	a, st := &agent{key: "repo", file: ".mcp.json"}, &store{}
 	s := New(map[string]Agent{"x": a}, st)
-	err := s.Head("x", "/repo/.worktrees/a", c1, false, "")
+	err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, false, "")
 	var head *UntrustedHeadError
-	if !errors.As(err, &head) || head.Folder != "/repo/.worktrees/a" || len(head.Runs) != 1 || head.Shown == "" {
+	if !errors.As(err, &head) || head.Folder != testcheck.Abs("/repo/.worktrees/a") || len(head.Runs) != 1 || head.Shown == "" {
 		t.Fatalf("Head = %v", err)
 	}
-	if err := s.Head("x", "/repo/.worktrees/b", c1, false, "other"); !errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/b"), c1, false, "other"); !errors.As(err, &head) {
 		t.Fatalf("a key of something else let it start: %v", err)
 	}
-	if err := s.Head("x", "/repo/.worktrees/c", c1, false, head.Shown); err != nil || !slices.Equal(st.keys, []string{"repo"}) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/c"), c1, false, head.Shown); err != nil || !slices.Equal(st.keys, []string{"repo"}) {
 		t.Fatalf("Start anyway: %v, kept %v", err, st.keys)
 	}
-	if err := s.Head("x", "/repo/.worktrees/d", c1, false, ""); err != nil {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/d"), c1, false, ""); err != nil {
 		t.Errorf("a trusted repository's own head asked again: %v", err)
 	}
 	a.file = ".claude/settings.json" // the head changed after the card showed
-	if err := s.Head("x", "/repo/.worktrees/e", c1, false, head.Shown); err != nil {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/e"), c1, false, head.Shown); err != nil {
 		t.Errorf("trusted, yet asked: %v", err)
 	}
 }
@@ -105,25 +106,25 @@ func TestAPullRequestsHead(t *testing.T) {
 func TestAForksHead(t *testing.T) {
 	a, st := &agent{key: "repo", trusted: true, file: ".mcp.json"}, &store{keys: []string{"repo"}}
 	s := New(map[string]Agent{"x": a}, st)
-	if runs, _, err := s.Check("x", "/repo/.worktrees/a"); err != nil || len(runs) != 0 {
+	if runs, _, err := s.Check("x", testcheck.Abs("/repo/.worktrees/a")); err != nil || len(runs) != 0 {
 		t.Fatalf("the repository isn't trusted: %v %v", runs, err)
 	}
 	var head *UntrustedHeadError
-	if err := s.Head("x", "/repo/.worktrees/a", c1, true, ""); !errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, true, ""); !errors.As(err, &head) {
 		t.Fatalf("a fork's head rode on the repository's trust: %v", err)
 	}
-	if err := s.Head("x", "/repo/.worktrees/b", c1, true, head.Shown); err != nil || len(st.keys) != 1 {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/b"), c1, true, head.Shown); err != nil || len(st.keys) != 1 {
 		t.Fatalf("Start anyway: %v, kept %v", err, st.keys)
 	}
-	if err := s.Head("x", "/repo/.worktrees/c", c1, true, ""); !errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/c"), c1, true, ""); !errors.As(err, &head) {
 		t.Errorf("a fork's head was remembered: %v", err)
 	}
 	// Pushed again between the card and the start: the same listed runs,
 	// but not the commit the card showed.
-	if err := s.Head("x", "/repo/.worktrees/d", c2, true, head.Shown); !errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/d"), c2, true, head.Shown); !errors.As(err, &head) {
 		t.Errorf("Start anyway let another commit start: %v", err)
 	}
-	if err := s.Head("x", "/repo/.worktrees/e", "", true, ""); err == nil || errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/e"), "", true, ""); err == nil || errors.As(err, &head) {
 		t.Errorf("a head with no commit: %v", err)
 	}
 }
@@ -139,19 +140,19 @@ func TestAHeadOfAnAgentThatHoldsBack(t *testing.T) {
 	a, st := &holding{agent{key: "repo", file: ".mcp.json"}}, &store{}
 	s := New(map[string]Agent{"x": a}, st)
 	for _, fork := range []bool{false, true} {
-		if err := s.Head("x", "/repo/.worktrees/a", c1, fork, ""); err != nil || len(st.keys) > 0 {
+		if err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, fork, ""); err != nil || len(st.keys) > 0 {
 			t.Errorf("fork %v: %v, kept %v", fork, err, st.keys)
 		}
 	}
 	st.keys = []string{"repo"}
-	if err := s.Head("x", "/repo/.worktrees/a", c1, false, ""); err != nil {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, false, ""); err != nil {
 		t.Errorf("a trusted repository's own head: %v", err)
 	}
 	var head *UntrustedHeadError
-	if err := s.Head("x", "/repo/.worktrees/a", c1, true, ""); !errors.As(err, &head) {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, true, ""); !errors.As(err, &head) {
 		t.Fatalf("a fork's files run on the repository's trust: %v", err)
 	}
-	if err := s.Head("x", "/repo/.worktrees/a", c1, true, head.Shown); err != nil {
+	if err := s.Head("x", testcheck.Abs("/repo/.worktrees/a"), c1, true, head.Shown); err != nil {
 		t.Errorf("once accepted: %v", err)
 	}
 }
