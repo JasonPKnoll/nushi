@@ -3,6 +3,7 @@ package terminals
 import (
 	"errors"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -53,6 +54,9 @@ func follow(t *testing.T, s *Service, id string) (out string, exited bool, code 
 // environment, ends when it does, and says its exit code; it is listed
 // with its command.
 func TestACommandsTerminalEndsWithIt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("runs /bin/sh's commands: Windows's terminals run PowerShell or cmd, terminal's Windows tests' ConPTY")
+	}
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	s := New(shStart("CHAT_VAR=from-the-daemon"), "sh", tempFolder{dir}, func(model.Event) {})
 	t.Cleanup(s.CloseAll)
@@ -80,6 +84,9 @@ func TestACommandsTerminalEndsWithIt(t *testing.T) {
 // shell may run the command in its own process, never a foreground
 // program of its own.
 func TestACommandRunningHoldsTheRestart(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("runs /bin/sh's commands: Windows's terminals run PowerShell or cmd, terminal's Windows tests' ConPTY")
+	}
 	s := New(shStart(), "sh", tempFolder{t.TempDir()}, func(model.Event) {})
 	t.Cleanup(s.CloseAll)
 	m, err := s.Open("c1", "", "exec sleep 30", 80, 24)
