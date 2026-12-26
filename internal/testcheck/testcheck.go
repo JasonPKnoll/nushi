@@ -33,6 +33,13 @@ func JSON(t *testing.T, v any) string {
 	return string(b)
 }
 
+// InJSON is s as it goes inside a JSON string, for a path put into a
+// file's JSON by hand: a Windows path's backslashes escaped.
+func InJSON(s string) string {
+	b, _ := json.Marshal(s) // a string always marshals
+	return string(b[1 : len(b)-1])
+}
+
 // Write writes text to the file at path, private (0600), making its
 // folders (0700).
 func Write(t *testing.T, path, text string) {
