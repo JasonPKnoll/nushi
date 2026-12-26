@@ -65,7 +65,7 @@ func TestAMoveForksTheSessionAndMovesTheFork(t *testing.T) {
 		"--version",
 		"--standalone api session.get --param sessionID=ses_orig1",
 		"--standalone api session.fork --param sessionID=ses_orig1 -d {}",
-		`--standalone api session.move --param sessionID=ses_fork1 -d {"directory":"` + to + `"}`,
+		`--standalone api session.move --param sessionID=ses_fork1 -d {"directory":` + testcheck.JSON(t, to) + `}`,
 		"--standalone api session.get --param sessionID=ses_fork1",
 		`--standalone api session.update --param sessionID=ses_fork1 -d {"title":"Notes on the parser"}`,
 	}
