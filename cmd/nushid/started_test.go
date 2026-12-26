@@ -28,6 +28,10 @@ func TestMain(m *testing.M) {
 		reportStarted(path)
 		return
 	}
+	if how := os.Getenv(setupTarget); how != "" {
+		runSetupTarget(how)
+		return
+	}
 	testcheck.RunInTempHome(m)
 }
 

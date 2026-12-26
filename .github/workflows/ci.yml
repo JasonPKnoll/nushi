@@ -595,7 +595,7 @@ jobs:
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
           go test -run TestReadCountsLinks ./internal/filewatch
           go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
-          go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
+          go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake|TestStopForSetup' ./cmd/nushid
 
   # The Windows app built (ADR 0125), build only: CI's one compile of its C++ runner (WebView2's host, ADR 0134),
   # whose first build fetches WebView2's pinned SDK. Nothing of it runs here. Unmeasured yet: 30, as the Linux

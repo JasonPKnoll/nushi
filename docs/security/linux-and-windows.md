@@ -325,6 +325,17 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
+### The installer's stop (`nushid -stop-for-setup`)
+
+The installer runs it before it replaces or removes an install, whose running programs Windows won't let it change.
+
+- **Runs:** It lists your processes named `nushid.exe` or `nushi.exe` and keeps those whose full image path is in the given folder. It opens them only to read that path and wait.
+  - It sets each daemon's stop event, the same one the app sets, then waits for every `nushid.exe` there to exit.
+- **Limits:** It stops nothing while that folder's `nushi.exe` runs, since the app would start its daemon again. The installer asks you to quit Nushi.
+  - It waits 30 s at most, then names what still runs. It never ends a process by force.
+  - Processes of other users can't be opened, so it passes over them.
+- **See:** `cmd/nushid/stopforsetup_windows.go`, [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+
 ### Programs and pages the Windows app opens
 
 - **Runs:** The app starts each program separately with its own environment minus Nushi variables. It uses full paths under `%SystemRoot%` for these system programs and never searches `PATH` for them.

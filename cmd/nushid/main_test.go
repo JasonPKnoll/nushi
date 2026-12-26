@@ -48,6 +48,7 @@ func TestSubcommands(t *testing.T) {
 		codex.AgentCommand,
 		mcpserver.Command,
 		"-version",
+		stopForSetupFlag,
 	}
 	for _, name := range names {
 		if _, ok := subcommand([]string{name}); !ok {

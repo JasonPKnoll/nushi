@@ -16,7 +16,7 @@ import (
 // subcommands are the programs this executable also is, by its first
 // argument: the bridges and Go agents the daemon runs agents through
 // (agentproc.SelfCommand), a chat's agent's MCP server of Nushi's tools,
-// and -version. Each returns the process's exit code. A new one goes here, and
+// -version, and -stop-for-setup, which Windows's installer runs. Each returns the process's exit code. A new one goes here, and
 // in TestSubcommands, never in another check of os.Args in main.
 var subcommands = map[string]func() int{
 	ante.Command: func() int { // the bridge Nushi runs Ante through
@@ -49,7 +49,14 @@ var subcommands = map[string]func() int{
 		fmt.Println("nushid", version()) //nolint:forbidigo // -version's answer
 		return 0
 	},
+	stopForSetupFlag: func() int { // the daemons of an install stopped before its files change
+		return stopForSetupCommand(os.Args[2:])
+	},
 }
+
+// stopForSetupFlag is the subcommand Windows's installer runs before it
+// replaces or removes the install's files (stopforsetup_windows.go).
+const stopForSetupFlag = "-stop-for-setup"
 
 // subcommand is the subcommand args (the process's, after its name)
 // run, if their first is one.

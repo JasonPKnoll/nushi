@@ -189,7 +189,7 @@ For daemon tests, install Go and clone with `core.autocrlf` set to false to avoi
 - `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
 - `go test -run TestReadCountsLinks ./internal/filewatch`
 - `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile`
-- `go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid`
+- `go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake|TestStopForSetup' ./cmd/nushid`
 
 `NUSHI_KEYCHAIN_TEST=1` runs a live Credential Manager test and removes its item afterward. Use `go build -o bin/nushid.exe ./cmd/nushid` for a standalone daemon. Keep `NUSHI_DATA` short. The `nushid.sock` socket serves HTTP/2 without TLS. Neither Windows curl nor Git for Windows curl supports this combination. Use Go with `http.Protocols` configured for unencrypted HTTP/2 and a `unix` dialer.
 
