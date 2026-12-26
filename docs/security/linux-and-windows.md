@@ -321,6 +321,7 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Writes:** The app stores `app.json`, `app.log` and `themes/` in the daemon's data folder (`%LOCALAPPDATA%\Nushi` or `NUSHI_DATA`).
 - **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`.
   - It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
+  - `nushi.exe -login` starts only that `nushid.exe`, detached and with no window, then exits (ADR 0180, for Start at login). The daemon gets the session's environment as Windows gives it, as Linux's autostart entry does.
 - **Limits:** The app stops the daemon only through its stop event. The daemon creates `Local\nushid-<pid>-stop` in the session namespace with the default DACL (your processes only). It ignores a preexisting event.
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
