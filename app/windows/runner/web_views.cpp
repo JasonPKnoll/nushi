@@ -93,6 +93,22 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
   const auto* args = std::get_if<EncodableMap>(call.arguments());
   if (args == nullptr) return result->Error("bad-args", "No arguments");
   const std::string& method = call.method_name();
+  if (method == "clearData") {  // the browser tabs' profile's
+    auto folder = Arg<std::string>(*args, "folder");
+    if (!folder) return result->Error("bad-args", "No folder");
+    auto shared = std::shared_ptr<flutter::MethodResult<EncodableValue>>(
+        std::move(result));
+    auto done = [shared, alive = alive_](HRESULT hr) {
+      if (!*alive) return;
+      if (FAILED(hr)) return shared->Error("clear", "The data wasn't cleared");
+      shared->Success();
+    };
+    return WithEnvironment(Wide(*folder), [this, done](
+                                              ICoreWebView2Environment* env,
+                                              HRESULT) {
+      BrowserTab::ClearData(env, parent_, done);
+    });
+  }
   auto id = Int(*args, "id");
   if (!id) return result->Error("bad-args", "No id");
   if (method == "make") {

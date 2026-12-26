@@ -52,6 +52,12 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   bool Handle(const std::string& method, const flutter::EncodableMap& args,
               Result& result);
 
+  // Removes every site's data from the tabs' profile (cookies, storage,
+  // caches, service workers, its history), through a hidden web view of it
+  // made in |env| under |parent|, then calls |done| with how it went.
+  static void ClearData(ICoreWebView2Environment* env, HWND parent,
+                        std::function<void(HRESULT)> done);
+
   BrowserTab(int64_t id, ICoreWebView2Environment* env, ICoreWebView2* web,
              Tell tell);
 
@@ -70,6 +76,7 @@ class BrowserTab : public std::enable_shared_from_this<BrowserTab> {
   bool TopReaches() const;
   // Tells the app the page's title and what Back and Forward can do.
   void Moved();
+  void Snapshot(Result result);
   void History(Result result);
 
   int64_t id_;
