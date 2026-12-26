@@ -11,6 +11,15 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
+// below is path below base with slashes, as the tests spell it, or path
+// as it is when it isn't below.
+func below(path, base string) string {
+	if rel, ok := strings.CutPrefix(path, base); ok {
+		return filepath.ToSlash(rel)
+	}
+	return path
+}
+
 // shown is what the card lists, each path below base.
 func shown(t *testing.T, folder, base string) (string, string) {
 	t.Helper()
@@ -18,7 +27,7 @@ func shown(t *testing.T, folder, base string) (string, string) {
 	testcheck.NoErr(t, err)
 	var got []string
 	for _, r := range runs {
-		got = append(got, strings.TrimPrefix(r.File, base))
+		got = append(got, below(r.File, base))
 	}
 	return strings.Join(got, " "), key
 }
@@ -184,7 +193,7 @@ func cantVouch(t *testing.T, folder, base string) ([]string, bool) {
 	var out []string
 	for _, r := range runs {
 		if r.What == "Nushi can't vouch for this, so it asks every time" {
-			out = append(out, strings.TrimPrefix(r.File, base)+": "+r.Command)
+			out = append(out, below(r.File, base)+": "+r.Command)
 		}
 	}
 	return out, key != "" && Trust{}.Key(folder) != ""
@@ -255,12 +264,12 @@ func TestPluginsOutsideTheRepository(t *testing.T) {
 	outside, _ := filepath.EvalSymlinks(t.TempDir())
 	testcheck.Write(t, filepath.Join(outside, "p", "hooks.json"), "{}")
 	testcheck.Write(t, filepath.Join(repo, ".agents", "plugins.json"),
-		`{"entries":[{"path":"`+outside+`"},{"path":"../elsewhere"},{"path":""}]}`)
+		`{"entries":[{"path":`+testcheck.JSON(t, outside)+`},{"path":"../elsewhere"},{"path":""}]}`)
 	rows, kept := cantVouch(t, repo, repo)
 	if len(rows) != 3 || kept {
 		t.Fatalf("entries outside: %q, remembered %v", rows, kept)
 	}
-	for i, want := range []string{outside + ": outside the repository", filepath.Dir(repo) + "/elsewhere: outside the repository", ": named by an empty path"} {
+	for i, want := range []string{outside + ": outside the repository", filepath.Join(filepath.Dir(repo), "elsewhere") + ": outside the repository", ": named by an empty path"} {
 		if !strings.HasPrefix(rows[i], want) {
 			t.Errorf("row %d is %q, want it to start %q", i, rows[i], want)
 		}
