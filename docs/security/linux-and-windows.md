@@ -366,6 +366,15 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Limits:** Menus keep only possible font family names.
 - **See:** [ADR 0114](../adr/0114-app-and-code-fonts.md), [ADR 0125](../adr/0125-the-app-runs-on-windows.md).
 
+### The Windows app's AppUserModelID
+
+- **Writes:** At every start, the runner sets `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`. `IconUri` names `app_icon.png` beside `nushi.exe`.
+  - With `NUSHI_DATA` set, the id is `com.nushihq.Nushi.data` and 16 hex digits of the folder's FNV-1a hash.
+- **Limits:** The id is set on the process before its window exists.
+- **Not covered:** Any program of yours can change these values, so toasts could show another name or icon. They stay after Nushi is removed unless its uninstaller deletes them.
+  - Any program of yours can also show toasts under this id, with Nushi's name and icon and with content Nushi's own never carry: images, buttons, or a link to open. Windows ties the id to no signature, as the Mac ties notifications to the signed app.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/app_identity.cpp`.
+
 ### Not on Windows yet
 
 - **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).

@@ -197,7 +197,7 @@ Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR
 
 1. From the root, run `cd app && flutter build windows --debug`. The output is `build\windows\x64\runner\Debug\nushi.exe`. The first build downloads WebView2 into `build\windows`.
 2. From the root, build the daemon beside it with `go build -o app/build/windows/x64/runner/Debug/nushid.exe ./cmd/nushid`.
-3. Set `NUSHI_DATA` to a fresh, short path before launching `nushi.exe`. The default is `%LOCALAPPDATA%\Nushi`.
+3. Set `NUSHI_DATA` to a fresh, short path before launching `nushi.exe`. The default is `%LOCALAPPDATA%\Nushi`. Such a run registers an AppUserModelID of its own for its notifications, `com.nushihq.Nushi.data<hash>` under `HKCU\Software\Classes\AppUserModelId` (ADR 0178), so each folder adds a key, and Settings › System › Notifications lists each folder whose run showed a toast. Delete the key when you're done with the folder.
 4. Launch from Explorer or an independent shell. MSIX terminals redirect `AppData` and can break socket connections. A data folder under `%TEMP%` avoids redirection.
 
 Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
