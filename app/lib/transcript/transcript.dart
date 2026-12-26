@@ -26,12 +26,14 @@ import 'package:nushi/tasks/subagents.dart';
 import 'package:nushi/theme/theme.dart';
 import 'package:nushi/transcript/chat_column.dart';
 import 'package:nushi/transcript/chat_tools.dart';
+import 'package:nushi/transcript/concealed.dart';
 import 'package:nushi/transcript/day_line.dart';
 import 'package:nushi/transcript/folds.dart';
 import 'package:nushi/transcript/items.dart';
 import 'package:nushi/transcript/jump_chip.dart';
 import 'package:nushi/transcript/message_pins.dart';
 import 'package:nushi/transcript/plan_view.dart';
+import 'package:nushi/transcript/pull_physics.dart';
 import 'package:nushi/transcript/rail.dart';
 import 'package:nushi/transcript/speaker_line.dart';
 import 'package:nushi/transcript/step_menu.dart';
@@ -214,6 +216,7 @@ class _TranscriptState extends State<Transcript> {
   /// under a press, and goes on once it's up.
   void _pressed(bool down) {
     _down = down;
+    if (down) _anchor.touched();
     if (!down && _tail != null) setState(() {}); // it goes on filling in
   }
 
@@ -251,6 +254,8 @@ class _TranscriptState extends State<Transcript> {
     // holds back the page before.
     if (n is ScrollUpdateNotification && n.depth == 0 && !_follower.jumping) {
       _typedTo = false;
+      _anchor.touched();
+      if ((n.scrollDelta ?? 0) < 0) _anchor.pagesOn();
     }
     // At the top the list can't move, so a drag up there is no scroll.
     if (n is OverscrollNotification && n.depth == 0 && n.overscroll < 0) {
@@ -258,6 +263,7 @@ class _TranscriptState extends State<Transcript> {
     }
     if (near != null &&
         !_typedTo &&
+        !_anchor.holdsPages &&
         near.extentBefore < near.viewportDimension) {
       _nearTop();
     }
@@ -362,20 +368,23 @@ class _TranscriptState extends State<Transcript> {
     }
   }
 
-  /// The user scrolled to within a screen of the top: the page before.
   /// The user scrolls up with the list at its top, where no scroll tells
-  /// of it: where a typed find left the list no longer holds back the page
-  /// before.
+  /// of it: where a typed find or a kept place left the list no longer
+  /// holds back the page before.
   void _pulledUp() {
-    if (!_typedTo) return;
+    if (!_typedTo && !_anchor.holdsPages) return;
     final scroll = _follower.scroll;
     if (!scroll.hasClients) return;
     final p = scroll.position;
     if (p.pixels > p.minScrollExtent) return;
     _typedTo = false;
+    _anchor
+      ..touched()
+      ..pagesOn();
     _nearTop();
   }
 
+  /// The user scrolled to within a screen of the top: the page before.
   /// Not while the list fills in (its top isn't built yet).
   /// What shows stays put as items come in above it.
   void _nearTop() {
@@ -699,23 +708,30 @@ class _TranscriptState extends State<Transcript> {
 
   /// The list's physics: a selection's edge off screen scrolls it, but
   /// not while the Vim keys select. One object always, so the mode coming
-  /// and going never swaps the scroll position.
+  /// and going never swaps the scroll position. The phone's can be pulled
+  /// for the page before while it asks for none itself.
   late final ScrollPhysics? _physics = switch (_vim) {
-    final vim? => TranscriptScrollPhysics(vim.on),
-    null => null,
+    final vim? => TranscriptScrollPhysics(vim.on, parent: _pull),
+    null => _pull,
   };
+  late final ScrollPhysics? _pull = widget.items == null && widget.daemon.remote
+      ? PullPhysics(() => _anchor.holdsPages)
+      : null;
 
   /// Opens the chat where it was left, scrolled up, unless it needs you:
   /// in this run by its distance from the bottom, else at the anchor kept
-  /// from the last launch.
+  /// from the last launch. On the phone at the anchor in this run too: the
+  /// chat goes on while the phone shows its list, and the keyboard it was
+  /// left over is gone, so the bottom is somewhere else by then.
   void _openAtKept() {
     final chat = widget.chat;
     if (widget.items != null) return;
-    final anchored = _anchor.open(inRun: chat.kept != null);
+    final byBottom = chat.kept != null && !widget.daemon.remote;
+    if (_anchor.open(inRun: byBottom)) return;
     if (chat.kept case final kept? when !chat.waiting) {
       _follower.hold();
       _restore = kept;
-    } else if (!anchored) {
+    } else {
       chat.kept = null;
     }
   }
@@ -849,6 +865,9 @@ class _TranscriptState extends State<Transcript> {
     if (find.asked == _shownAsk) return;
     _shownAsk = find.asked;
     if (mark != null) {
+      _anchor
+        ..touched()
+        ..pagesOn();
       // Typing loads nothing (ADR 0144): a match it goes to near the top
       // of what's loaded isn't the user scrolling there for more.
       _typedTo = !find.stepped;
@@ -995,6 +1014,7 @@ class _TranscriptState extends State<Transcript> {
   /// Goes to the message of [id] from the pins' menu, or to the chat's
   /// start for '': first the pages up to it, if it isn't loaded.
   Future<void> _pick(String id) async {
+    _anchor.picked();
     if (widget.items == null) {
       await widget.daemon.loadOlder(
         widget.chat,
@@ -1094,11 +1114,6 @@ class _TranscriptState extends State<Transcript> {
       _roomAbove = false;
       _typedTo = false;
     }
-    if (_unseen != _waited) {
-      _waited = !_waited;
-      _waited ? _slow.start() : _slow.stop();
-      if (!_waited) _atOnce = false;
-    }
     // While it fills in, the entries above what's built wait.
     final tail = _tail;
     final from = tail == null ? 0 : max(0, entries.length - tail);
@@ -1108,6 +1123,12 @@ class _TranscriptState extends State<Transcript> {
       _tail = null;
     }
     _laidOut = entries.sublist(from);
+    _anchor.reconcile(_laidOut);
+    if (_unseen != _waited) {
+      _waited = !_waited;
+      _waited ? _slow.start() : _slow.stop();
+      if (!_waited) _atOnce = false;
+    }
     // As the find's marks (below): while it fills in, an entry built has
     // no marks yet, and a step to a match in it would land nowhere.
     if (query.isEmpty) {
@@ -1149,7 +1170,7 @@ class _TranscriptState extends State<Transcript> {
         : entries.length - 1;
     _follower.stick();
     _restoreAfterLayout();
-    _anchor.afterLayout();
+    _anchor.afterLayout(whole: from == 0);
     final tokens = NushiTheme.of(context).t;
     final colors = findColors(tokens);
     // A find looks in all of it, once it's built: while it fills in, what
@@ -1194,31 +1215,32 @@ class _TranscriptState extends State<Transcript> {
         return Stack(
           fit: StackFit.passthrough,
           children: [
-            TranscriptSelection(
-              width: box.maxWidth,
-              onReply: widget.onReply,
-              onSide: chat.canFork ? widget.onSide : null,
-              onPress: _pressed,
-              vim: _vim,
-              // Clear of Jump to latest, at the foot.
-              clear: EdgeInsets.only(bottom: 12 + JumpChip.face),
-              // Every item is laid out, so the list knows its exact height:
-              // the scrollbar keeps its size and nothing shifts as items come
-              // into view. Unchanged items keep their widget, so a streamed
-              // chunk rebuilds only its message.
-              child: NotificationListener(
-                onNotification: _onScroll,
-                // A wheel up at the top moves nothing and notifies nothing.
-                child: Listener(
-                  onPointerSignal: (e) {
-                    if (e is PointerScrollEvent && e.scrollDelta.dy < 0) {
-                      _pulledUp();
-                    }
-                  },
-                  // Unseen while it fills in up to a kept place, rather than
-                  // showing each frame what came in above.
-                  child: Opacity(
-                    opacity: _placing ? 0 : 1,
+            // Unseen while it fills in up to a kept place, rather than
+            // showing each frame what came in above; the selection with
+            // it, so nothing in it is pressed or picked till it shows.
+            Concealed(
+              on: _placing,
+              child: TranscriptSelection(
+                width: box.maxWidth,
+                onReply: widget.onReply,
+                onSide: chat.canFork ? widget.onSide : null,
+                onPress: _pressed,
+                vim: _vim,
+                // Clear of Jump to latest, at the foot.
+                clear: EdgeInsets.only(bottom: 12 + JumpChip.face),
+                // Every item is laid out, so the list knows its exact height:
+                // the scrollbar keeps its size and nothing shifts as items come
+                // into view. Unchanged items keep their widget, so a streamed
+                // chunk rebuilds only its message.
+                child: NotificationListener(
+                  onNotification: _onScroll,
+                  // A wheel up at the top moves nothing and notifies nothing.
+                  child: Listener(
+                    onPointerSignal: (e) {
+                      if (e is PointerScrollEvent && e.scrollDelta.dy < 0) {
+                        _pulledUp();
+                      }
+                    },
                     child: _ownBar(
                       context,
                       SingleChildScrollView(

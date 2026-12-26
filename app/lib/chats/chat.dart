@@ -594,7 +594,9 @@ class ChatState extends ChangeNotifier {
 
   /// How far from its bottom its transcript was left, scrolled up: it opens
   /// there again (unless it needs you), with Jump to latest showing. Null
-  /// when it was left at its bottom. In the app's memory only.
+  /// when it was left at its bottom. In the app's memory only. The phone
+  /// opens it at the line it was read at instead, when it has one
+  /// (`TranscriptAnchor`, ADR 0154).
   double? kept;
 
   /// How many items it had when it was let go scrolled up ([letGo]): it

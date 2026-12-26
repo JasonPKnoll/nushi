@@ -10,7 +10,8 @@ import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 /// before it; FindInChat counts a query's matches in each item's text and
 /// title, case aside. Every request is in [asked]; while [fail] is set a
 /// page fails, while [hold] is set a page waits for it, and while
-/// [holdFind] is set a find does.
+/// [holdChat] or [holdFind] is set the chat or a find does; [failChat]
+/// fails the chat.
 class PagedChat {
   new(this.chat, this.items);
 
@@ -18,7 +19,13 @@ class PagedChat {
   final List<Item> items;
   final asked = <Object>[];
   bool fail = false;
+  bool failChat = false;
+
+  /// The most items a page that reaches back to one holds, the daemon's
+  /// maxThrough; as few as a page's limit, it's a daemon before API 137.
+  int reach = 2000;
   Completer<void>? hold;
+  Completer<void>? holdChat;
   Completer<void>? holdFind;
 
   /// FakeDaemon's answer for this chat's GetChat and GetChatItems.
@@ -47,8 +54,10 @@ class PagedChat {
     );
   }
 
-  GetChatResponse _chat(GetChatRequest r) {
+  Future<GetChatResponse> _chat(GetChatRequest r) async {
     asked.add(r);
+    if (holdChat case final h?) await h.future;
+    if (failChat) throw ConnectException(Code.unavailable, 'the link dropped');
     final start = r.recent > 0 ? _start(items.length, r.recent) : 0;
     return GetChatResponse(
       chat: chat,
@@ -76,7 +85,7 @@ class PagedChat {
       final at = items.indexWhere((it) => it.id == r.through);
       if (at < 0) throw ConnectException(Code.notFound, 'no such item');
       if (at < start) {
-        start = _start(end, end - max(0, max(at - n, end - 2000)));
+        start = _start(end, end - max(0, max(at - n, end - reach)));
       }
     }
     return GetChatItemsResponse(items: items.sublist(start, end), older: start);

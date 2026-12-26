@@ -1,7 +1,12 @@
 import 'dart:async' show FutureOr;
 import 'dart:math';
 
-import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
+import 'package:flutter/gestures.dart'
+    show
+        GestureDisposition,
+        GestureRecognizerState,
+        PrimaryPointerGestureRecognizer,
+        kPrimaryButton;
 import 'package:flutter/services.dart';
 import 'package:nushi/actions/run_action.dart';
 import 'package:nushi/controls/controls.dart';

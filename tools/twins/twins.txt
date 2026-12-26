@@ -147,3 +147,10 @@ reply-marks: the marks of the cards in front of a message, and that the words th
   seen: the daemon finds the /name of a skill for Deshi behind the cards that the app's composer writes and reads (Deshi's skills, 2026-12-26)
   daemon: internal/deshi/skills_unix.go cards cardsEnd typedWords
   app: app/lib/composer/replies.dart withReplies _marker _from _end _endLine _markLine
+
+touch-tap: what makes a touch on the phone a tap rather than a scroll: alone, and never past kTouchSlop from where it went down, a scroll back there included, so only a tap closes the keyboard or an empty reply box, or picks a menu's row that picks in the tap (alone on its row, there)
+  seen: 7cf6ee2ec had the reply box drop a tap once it moved past the slop, while the keyboard still went by where the finger lifted, and closed on a scroll back
+  seen: a menu's row went by where the finger lifted too, and opened the phone's file picker on a scroll back
+  keyboard: app/lib/phone/touch_outside.dart _TouchOutsideState
+  reply: app/lib/transcript/transcript_selection_touch.dart _Touch
+  menu: app/lib/controls/menu_rows.dart _InTapState _Lift

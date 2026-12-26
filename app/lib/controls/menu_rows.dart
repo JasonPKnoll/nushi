@@ -180,8 +180,8 @@ class _FilteredState extends State<_Filtered> {
 }
 
 /// A row whose pick runs in the tap itself ([MenuEntry.inTap]): as the
-/// finger lifts where it went down, before Flutter's button, which runs its
-/// own a frame later (and still does for the keyboard's Enter).
+/// finger lifts from a tap ([_Lift]), before Flutter's button, which runs
+/// its own a frame later (and still does for the keyboard's Enter).
 class _InTap extends StatefulWidget {
   const new({required this.onPick, required this.builder, super.key});
 
@@ -193,32 +193,62 @@ class _InTap extends StatefulWidget {
 }
 
 class _InTapState extends State<_InTap> {
-  Offset? _down;
   bool _ran = false;
 
+  void _lifted() {
+    _ran = true;
+    widget.onPick();
+  }
+
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: (e) {
-      // Only a primary press picks, as Flutter's button has it: a
-      // right-click on the row does nothing, and leaves Enter its pick.
-      if (e.buttons != kPrimaryButton) {
-        _down = null;
-        return;
-      }
-      _down = e.position;
-      _ran = false;
-    },
-    onPointerCancel: (_) => _down = null,
-    onPointerUp: (e) {
-      final down = _down;
-      _down = null;
-      if (down == null || (e.position - down).distance > kTouchSlop) return;
-      _ran = true;
-      widget.onPick();
+  Widget build(BuildContext context) => RawGestureDetector(
+    excludeFromSemantics: true, // the button has its own
+    gestures: {
+      _Lift: GestureRecognizerFactoryWithHandlers<_Lift>(
+        _Lift.new,
+        (it) => it.onLift = _lifted,
+      ),
     },
     child: widget.builder(() {
       if (!_ran) widget.onPick();
       _ran = false;
     }),
   );
+}
+
+/// Tells of a tap on the button under it as the finger lifts, inside the
+/// lift's own event. It goes by what the button's own tap goes by, so the
+/// two agree: a primary press, never past the slop (a drag back to where
+/// it began is none), not cancelled, and not taken by a scroll. The button
+/// is the one to win: this only hears of the lift first. A second finger
+/// on the row makes neither a tap, the button's included.
+class _Lift extends PrimaryPointerGestureRecognizer {
+  new() : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
+
+  VoidCallback? onLift;
+  bool _second = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    final second = state == GestureRecognizerState.possible;
+    super.addAllowedPointer(event);
+    if (!second) return;
+    _second = true;
+    resolve(GestureDisposition.accepted); // taken from the button
+  }
+
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    if (event is PointerUpEvent && !_second) onLift?.call();
+    if (event is PointerCancelEvent) resolve(GestureDisposition.rejected);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    super.didStopTrackingLastPointer(pointer);
+    _second = false;
+  }
+
+  @override
+  String get debugDescription => 'menu row lift';
 }

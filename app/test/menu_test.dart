@@ -165,6 +165,57 @@ void main() {
     expect(picks, 2);
   });
 
+  // Its pick goes by the button's own tap, which a scroll takes.
+  testWidgets('a row picked in the tap, held as another finger scrolls the '
+      'menu, is not picked', (tester) async {
+    viewport(tester, const Size(400, 200));
+    var picks = 0;
+    await tester.pumpWidget(
+      themed(
+        Align(
+          alignment: Alignment.topLeft,
+          child: Menu(
+            filter: false,
+            entries: [
+              MenuEntry('Add files', inTap: true, onPick: () => picks++),
+              for (var i = 0; i < 12; i++) MenuEntry('Row $i', onPick: () {}),
+            ],
+            builder: (context, open) =>
+                TextButton(onPressed: open, child: const Text('open')),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final row = find.text('Add files');
+    final scroll = tester
+        .state<ScrollableState>(
+          find.ancestor(of: row, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final held = await tester.startGesture(tester.getCenter(row));
+    final other = await tester.startGesture(
+      tester.getCenter(find.text('Row 1')),
+    );
+    for (var i = 0; i < 4; i++) {
+      await other.moveBy(const Offset(0, -10));
+      await tester.pump();
+    }
+    expect(scroll.pixels, greaterThan(0));
+    await held.up();
+    await other.up();
+    await tester.pumpAndSettle();
+    expect(picks, 0);
+
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    expect(picks, 1, reason: 'in the tap');
+    await tester.pumpAndSettle();
+    expect(picks, 1);
+  });
+
   // A list of hundreds (the installed fonts) opened at its top, the current
   // one out of sight a long scroll away.
   testWidgets('a long menu opens on its current row, and at its top with '

@@ -2,6 +2,9 @@
 // app's box): its height comes in as the bottom view inset, and the
 // composer, the transcript and every text field keep clear of it.
 
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/flutter_ui.dart';
@@ -171,6 +174,28 @@ void main() {
     await finger.up();
     await tester.pumpAndSettle();
     expect(_focused(tester, field), isFalse, reason: 'on the lift');
+    await endPhone(tester, phone);
+  }, variant: _browser);
+
+  testWidgets('a scroll up and back to where the finger went down keeps the '
+      'keyboard up', (tester) async {
+    final (phone, field) = await typing(tester);
+    final answer = find.textContaining('Answer 10').first;
+    final before = tester.getRect(answer).top;
+    var most = 0.0;
+    final finger = await tester.startGesture(tester.getCenter(answer));
+    for (final y in [38.0, 62.0, -98.0]) {
+      await finger.moveBy(
+        Offset(0, y),
+        timeStamp: const Duration(milliseconds: 40),
+      );
+      await tester.pump(const Duration(milliseconds: 40));
+      most = math.max(most, tester.getRect(answer).top - before);
+    }
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(most, greaterThan(kTouchSlop), reason: 'scrolled');
+    expect(_focused(tester, field), isTrue, reason: 'still typing');
     await endPhone(tester, phone);
   }, variant: _browser);
 

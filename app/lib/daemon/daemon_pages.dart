@@ -16,14 +16,17 @@ extension DaemonPages on Daemon {
   /// page has one it holds, or with [all] to the chat's start, and puts
   /// them in at once, after any page on its way. With [reach] and one
   /// message [through], each page reaches back to it and a few items above
-  /// it (GetChatItemsRequest.through; ⌘F's step to a match, ADR 0144). A
-  /// failed page sets [ChatState.olderFailed] until the next try.
+  /// it (GetChatItemsRequest.through; ⌘F's step to a match, ADR 0144). With
+  /// [once] it asks for one page and no more, and one that doesn't bring
+  /// all of [through] is dropped. A failed page sets
+  /// [ChatState.olderFailed] until the next try.
   Future<void> loadOlder(
     ChatState chat, {
     Iterable<String> through = const [],
     bool Function(Item)? until,
     bool all = false,
     bool reach = false,
+    bool once = false,
   }) async {
     final more = all || through.isNotEmpty || until != null;
     // One at a time: after any on its way, and any that waited for it.
@@ -65,6 +68,7 @@ extension DaemonPages on Daemon {
         page.insertAll(0, got.items);
         older = got.older;
         want.removeAll(got.items.map((it) => it.id));
+        if (once && want.isNotEmpty) return;
         if (got.items.isEmpty || older == 0) break;
         if (!all && (until != null ? got.items.any(until) : want.isEmpty)) {
           break;

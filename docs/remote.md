@@ -49,7 +49,7 @@ The chat bar names the project and branch under the title. In a chat you can ans
 
 - Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
-- Scroll up for older messages. Tap **↓** for the latest. While the agent needs you it's amber, beside **Waiting for you**. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
+- Scroll up for older messages. Tap **↓** for the latest. A chat left scrolled up opens at the same line, or a little off it once the screen's width has changed and the text wraps anew. It opens at the latest instead when it needs you, when that part was rewound, or when it's further up than one request for older messages reaches (about 2,000 items). While the agent needs you it's amber, beside **Waiting for you**. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.
 - Open **⋯** for the full title, folder, branch, model and chat actions, including **Stop** for background work. The assistant lacks **Rename**, **Fork**, **Pin** and **Archive**.
 - For an expired chat, choose **New chat here**. The old chat stays read-only. Use the computer for moves that require folder approval.
 - Tap **Preview** on a tool row or **Artifacts** in the chat bar. HTML and Mermaid open in a sandbox without neighboring files. Use the Mac for PDFs.
