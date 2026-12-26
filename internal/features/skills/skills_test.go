@@ -34,7 +34,7 @@ func (f *fakeReader) SetSkillOn(_ context.Context, _, source, name string, on bo
 	return nil
 }
 func (f *fakeReader) Own(string) (project, yours []string) {
-	return []string{"/r/." + f.name + "/skills"}, nil
+	return []string{filepath.Join(testcheck.Abs("/r"), "."+f.name, "skills")}, nil
 }
 func (f *fakeReader) Refuse(_, path string) error {
 	if slices.Contains(f.refused, path) {
@@ -76,12 +76,12 @@ func fakesWithCodex() (*Service, *fakeReader, *[]string) {
 	calls := &[]string{}
 	codex := &fakeReader{name: "codex", calls: calls,
 		list: model.Skills{Skills: []model.Skill{{Name: "mine", Source: "user"},
-			{Name: "a", Source: "shared", Path: "/r/.agents/skills/a", State: "off"},
-			{Name: "b", Source: "shared", Path: "/r/.agents/skills/b", State: "on"}}}}
+			{Name: "a", Source: "shared", Path: testcheck.Abs("/r/.agents/skills/a"), State: "off"},
+			{Name: "b", Source: "shared", Path: testcheck.Abs("/r/.agents/skills/b"), State: "on"}}}}
 	claude := &fakeClaude{name: "claude", calls: calls,
-		list: model.Skills{Skills: []model.Skill{{Name: "b", Source: "project", Path: "/r/.claude/skills/b", Linked: "../../.agents/skills/b"},
-			{Name: "own", Source: "project", Path: "/r/.claude/skills/own"}}},
-		shared: []model.Skill{{Name: "b", Source: "shared", Path: "/r/.agents/skills/b", State: "on", Agents: []model.SkillAgent{{Via: "/r/.claude/skills/b"}}}}}
+		list: model.Skills{Skills: []model.Skill{{Name: "b", Source: "project", Path: testcheck.Abs("/r/.claude/skills/b"), Linked: "../../.agents/skills/b"},
+			{Name: "own", Source: "project", Path: testcheck.Abs("/r/.claude/skills/own")}}},
+		shared: []model.Skill{{Name: "b", Source: "shared", Path: testcheck.Abs("/r/.agents/skills/b"), State: "on", Agents: []model.SkillAgent{{Via: testcheck.Abs("/r/.claude/skills/b")}}}}}
 	trash := func(_ context.Context, project, yours []string, path string) error {
 		*calls = append(*calls, fmt.Sprintf("trash %s in %v %v", path, project, yours))
 		return nil
@@ -116,23 +116,24 @@ func show(skills []model.Skill) []string {
 func TestListMergesShared(t *testing.T) {
 	svc, codex, _ := fakesWithCodex()
 	ctx := context.Background()
-	got, err := svc.List(ctx, "claude", "/r")
+	got, err := svc.List(ctx, "claude", testcheck.Abs("/r"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"project own", "shared a codex:off", "shared b claude:on@/r/.claude/skills/b codex:on"}
+	via := testcheck.Abs("/r/.claude/skills/b")
+	want := []string{"project own", "shared a codex:off", "shared b claude:on@" + via + " codex:on"}
 	if !reflect.DeepEqual(show(got.Skills), want) {
 		t.Errorf("claude's:\n%q\nwant\n%q", show(got.Skills), want)
 	}
 	codex.listed = 0
-	got, _ = svc.List(ctx, "codex", "/r")
-	if want := []string{"user mine", "shared a codex:off", "shared b claude:on@/r/.claude/skills/b codex:on"}; !reflect.DeepEqual(show(got.Skills), want) {
+	got, _ = svc.List(ctx, "codex", testcheck.Abs("/r"))
+	if want := []string{"user mine", "shared a codex:off", "shared b claude:on@" + via + " codex:on"}; !reflect.DeepEqual(show(got.Skills), want) {
 		t.Errorf("codex's: %q", show(got.Skills))
 	}
 	if codex.listed != 1 {
 		t.Errorf("codex's skills read %d times for its list, want once", codex.listed)
 	}
-	if got, err := svc.List(ctx, "gemini", "/r"); err != nil || got.NoSkills == "" {
+	if got, err := svc.List(ctx, "gemini", testcheck.Abs("/r")); err != nil || got.NoSkills == "" {
 		t.Errorf("an agent without a reader: %+v %v", got, err)
 	}
 	if _, err := svc.List(ctx, "claude", "rel"); err == nil {
@@ -147,12 +148,12 @@ func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
 	calls := &[]string{}
 	reader := func(agent, skill string, tokens int) *fakeReader {
 		return &fakeReader{name: agent, calls: calls, list: model.Skills{Skills: []model.Skill{
-			{Name: skill, Description: skill + " for a recipe", Tokens: tokens, Source: "shared", Path: "/r/.agents/skills/page-proof", State: "on"}}}}
+			{Name: skill, Description: skill + " for a recipe", Tokens: tokens, Source: "shared", Path: testcheck.Abs("/r/.agents/skills/page-proof"), State: "on"}}}}
 	}
 	claude := &fakeClaude{name: "claude", calls: calls}
 	for i, link := range []string{"proof-link", "second-link"} {
 		claude.shared = append(claude.shared, model.Skill{Name: link, Description: link + " for a recipe", Tokens: 5 + i, Source: "shared",
-			Path: "/r/.agents/skills/page-proof", State: "on", Agents: []model.SkillAgent{{Via: "/r/.claude/skills/" + link}}})
+			Path: testcheck.Abs("/r/.agents/skills/page-proof"), State: "on", Agents: []model.SkillAgent{{Via: testcheck.Abs("/r/.claude/skills/") + link}}})
 	}
 	none := func([]string, []string, string) error { return nil }
 	svc := New([]string{"codex", "claude", "ante", "pi"}, map[string]Reader{
@@ -162,7 +163,7 @@ func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
 		agent, name string
 		tokens      int
 	}{{"codex", "Page Proof", 7}, {"claude", "proof-link", 5}, {"ante", "page-proof", 9}, {"pi", "Page Proof", 7}} {
-		l, err := svc.List(t.Context(), tc.agent, "/r")
+		l, err := svc.List(t.Context(), tc.agent, testcheck.Abs("/r"))
 		testcheck.NoErr(t, err)
 		if len(l.Skills) != 1 {
 			t.Fatalf("%s's page has %q", tc.agent, show(l.Skills))
@@ -189,14 +190,14 @@ func TestASkillThatAnAgentCantUse(t *testing.T) {
 	testcheck.Home(t, home)
 	calls := &[]string{}
 	shared := func(name, state, problem string) model.Skill {
-		return model.Skill{Name: name, Source: "shared", Path: "/r/.agents/skills/" + name, State: state, Problem: problem}
+		return model.Skill{Name: name, Source: "shared", Path: testcheck.Abs("/r/.agents/skills/") + name, State: state, Problem: problem}
 	}
 	const noEnd = "Not used: its front matter has no closing ---."
 	first := "Not used here: " + home + "/bakery/.agents/skills/tidy comes first."
 	codex := &fakeReader{name: "codex", calls: calls, list: model.Skills{Skills: []model.Skill{shared("glaze", "on", "")}}}
 	deshi := &fakeReader{name: "deshi", calls: calls, list: model.Skills{Skills: []model.Skill{
 		shared("glaze", model.SkillUnusable, noEnd), shared("crumb", model.SkillUnusable, noEnd),
-		{Name: "tidy", Source: "user", Path: "/r/.claude/skills/tidy", State: model.SkillUnusable, Problem: first}}}}
+		{Name: "tidy", Source: "user", Path: testcheck.Abs("/r/.claude/skills/tidy"), State: model.SkillUnusable, Problem: first}}}}
 	svc := New([]string{"codex", "deshi", "pi"}, map[string]Reader{"codex": codex, "deshi": deshi, "pi": &fakeReader{name: "pi", calls: calls}},
 		func([]string, []string, string) error { return nil }, func(context.Context, []string, []string, string) error { return nil })
 	for _, tc := range []struct {
@@ -207,7 +208,7 @@ func TestASkillThatAnAgentCantUse(t *testing.T) {
 		{"codex", []string{"shared glaze codex:on deshi:unusable |"}},
 		{"pi", []string{"shared glaze codex:on deshi:unusable |"}},
 	} {
-		l, err := svc.List(t.Context(), tc.agent, "/r")
+		l, err := svc.List(t.Context(), tc.agent, testcheck.Abs("/r"))
 		testcheck.NoErr(t, err)
 		got := show(l.Skills)
 		for i, sk := range l.Skills {
@@ -222,11 +223,11 @@ func TestASkillThatAnAgentCantUse(t *testing.T) {
 			t.Errorf("%s's page has\n%q\nwant\n%q", tc.agent, got, tc.want)
 		}
 	}
-	const crumb = "/r/.agents/skills/crumb"
-	if err := svc.Link(t.Context(), "codex", "/r", crumb); err == nil {
+	crumb := testcheck.Abs("/r/.agents/skills/crumb")
+	if err := svc.Link(t.Context(), "codex", testcheck.Abs("/r"), crumb); err == nil {
 		t.Error("codex was given a skill that its page doesn't show")
 	}
-	testcheck.NoErr(t, svc.Trash(t.Context(), "deshi", "/r", crumb)) // it is that page's to delete
+	testcheck.NoErr(t, svc.Trash(t.Context(), "deshi", testcheck.Abs("/r"), crumb)) // it is that page's to delete
 }
 
 // A project's .agents/skills that is a link may lead anywhere, so what is there
@@ -287,7 +288,7 @@ func TestListSaysWhatTheAgentHas(t *testing.T) {
 	svc, calls := fakes()
 	svc.readers["omp"] = &fakePlugins{fakeReader{name: "omp", calls: calls}}
 	for agent, want := range map[string][2]bool{"claude": {true, false}, "codex": {false, false}, "omp": {false, true}} {
-		got, err := svc.List(context.Background(), agent, "/r")
+		got, err := svc.List(context.Background(), agent, testcheck.Abs("/r"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,15 +305,15 @@ func TestListFiles(t *testing.T) {
 	svc.readers["omp"] = &fakePlugins{fakeReader{name: "omp", calls: calls, list: model.Skills{
 		Skills: []model.Skill{{Name: "knead", Source: "user"}}, Plugins: []model.Plugin{{ID: "oven"}}}}}
 	ctx := context.Background()
-	got, err := svc.ListFiles(ctx, "omp", "/r")
+	got, err := svc.ListFiles(ctx, "omp", testcheck.Abs("/r"))
 	testcheck.NoErr(t, err)
 	if len(got.Skills) == 0 || got.Skills[0].Name != "knead" || len(got.Plugins) != 0 || !got.HasPlugins || !got.PluginsPending {
 		t.Errorf("omp's from files: %+v", got)
 	}
-	if got, err := svc.List(ctx, "omp", "/r"); err != nil || len(got.Plugins) != 1 || got.PluginsPending {
+	if got, err := svc.List(ctx, "omp", testcheck.Abs("/r")); err != nil || len(got.Plugins) != 1 || got.PluginsPending {
 		t.Errorf("omp's whole: %+v, %v", got, err)
 	}
-	if got, err := svc.ListFiles(ctx, "codex", "/r"); err != nil || got.HasPlugins || got.PluginsPending {
+	if got, err := svc.ListFiles(ctx, "codex", testcheck.Abs("/r")); err != nil || got.HasPlugins || got.PluginsPending {
 		t.Errorf("codex's from files: %+v, %v", got, err)
 	}
 }
@@ -327,7 +328,7 @@ func TestListSaysWhereTheReaderReads(t *testing.T) {
 		"user":    "In every folder: skills in " + home + "/elsewhere/skills and " + home + "x/skills.",
 		"project": "In this folder: .omp/skills.",
 	}}}
-	got, err := svc.List(context.Background(), "omp", "/r")
+	got, err := svc.List(context.Background(), "omp", testcheck.Abs("/r"))
 	testcheck.NoErr(t, err)
 	want := map[string]string{
 		"user":    "In every folder: skills in ~/elsewhere/skills and " + home + "x/skills.",
@@ -344,12 +345,12 @@ func TestSetSkillOnGoesBySource(t *testing.T) {
 	svc, calls := fakes()
 	ctx := context.Background()
 	for _, c := range [][2]string{{"claude", "user"}, {"claude", "project"}, {"codex", "shared"}, {"claude", "builtin"}} {
-		if err := svc.SetSkillOn(ctx, c[0], "/f", c[1], "x", false); err != nil {
+		if err := svc.SetSkillOn(ctx, c[0], testcheck.Abs("/f"), c[1], "x", false); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, c := range [][2]string{{"claude", "plugin"}, {"claude", "other"}, {"codex", "builtin"}} {
-		if err := svc.SetSkillOn(ctx, c[0], "/f", c[1], "x", false); err == nil {
+		if err := svc.SetSkillOn(ctx, c[0], testcheck.Abs("/f"), c[1], "x", false); err == nil {
 			t.Errorf("%v: not refused", c)
 		}
 	}
@@ -370,7 +371,7 @@ func TestSetSkillOnListsNothing(t *testing.T) {
 	ctx := context.Background()
 	for _, source := range []string{"user", "project", "shared", "system"} {
 		for _, agent := range []string{"claude", "codex"} {
-			if err := svc.SetSkillOn(ctx, agent, "/f", source, "x", false); err != nil {
+			if err := svc.SetSkillOn(ctx, agent, testcheck.Abs("/f"), source, "x", false); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -389,13 +390,13 @@ func TestSetSkillOnListsNothing(t *testing.T) {
 func TestAnEmptyAgentIsNone(t *testing.T) {
 	svc, calls := fakes()
 	ctx := context.Background()
-	if err := svc.SetSkillOn(ctx, "", "/f", "user", "x", false); err == nil {
+	if err := svc.SetSkillOn(ctx, "", testcheck.Abs("/f"), "user", "x", false); err == nil {
 		t.Error("an empty agent: not refused")
 	}
 	if len(*calls) != 0 {
 		t.Errorf("calls = %q", *calls)
 	}
-	if got, err := svc.List(ctx, "", "/f"); err != nil || got.NoSkills == "" {
+	if got, err := svc.List(ctx, "", testcheck.Abs("/f")); err != nil || got.NoSkills == "" {
 		t.Errorf("List with an empty agent = %+v, %v", got, err)
 	}
 }
@@ -406,22 +407,24 @@ func TestAnEmptyAgentIsNone(t *testing.T) {
 func TestTrashAndLink(t *testing.T) {
 	svc, calls := fakes()
 	ctx := context.Background()
-	if err := svc.Trash(ctx, "codex", "/r", "/r/.agents/skills/b"); err != nil {
+	if err := svc.Trash(ctx, "codex", testcheck.Abs("/r"), testcheck.Abs("/r/.agents/skills/b")); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Trash(ctx, "claude", "/r", "/r/.claude/skills/own"); err != nil {
+	if err := svc.Trash(ctx, "claude", testcheck.Abs("/r"), testcheck.Abs("/r/.claude/skills/own")); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Link(ctx, "claude", "/r", "/r/.agents/skills/a"); err != nil {
+	if err := svc.Link(ctx, "claude", testcheck.Abs("/r"), testcheck.Abs("/r/.agents/skills/a")); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range [][2]string{{"claude", "/r/.agents/skills/zz"}, {"codex", "/r/.agents/skills/a"}} {
-		if err := svc.Link(ctx, c[0], "/r", c[1]); err == nil {
+	for _, c := range [][2]string{{"claude", testcheck.Abs("/r/.agents/skills/zz")}, {"codex", testcheck.Abs("/r/.agents/skills/a")}} {
+		if err := svc.Link(ctx, c[0], testcheck.Abs("/r"), c[1]); err == nil {
 			t.Errorf("linked %v", c)
 		}
 	}
-	want := []string{"trash /r/.claude/skills/b in [/r/.claude/skills] []", "trash /r/.agents/skills/b in [/r/.agents/skills] []",
-		"trash /r/.claude/skills/own in [/r/.claude/skills] []", "link /r/.agents/skills/a"}
+	p := testcheck.Abs
+	want := []string{"trash " + p("/r/.claude/skills/b") + " in [" + p("/r/.claude/skills") + "] []",
+		"trash " + p("/r/.agents/skills/b") + " in [" + p("/r/.agents/skills") + "] []",
+		"trash " + p("/r/.claude/skills/own") + " in [" + p("/r/.claude/skills") + "] []", "link " + p("/r/.agents/skills/a")}
 	if !reflect.DeepEqual(*calls, want) {
 		t.Errorf("calls:\n%q\nwant\n%q", *calls, want)
 	}
@@ -435,14 +438,14 @@ func TestTrashAndLink(t *testing.T) {
 func TestListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 	svc, codex, calls := fakesWithCodex()
 	claude, _ := svc.readers["claude"].(*fakeClaude)
-	file := "/r/.agents/skills/lone.md"
+	file := testcheck.Abs("/r/.agents/skills/lone.md")
 	codex.list.Skills = append(codex.list.Skills, model.Skill{Name: "lone", Source: "shared", Path: file},
-		model.Skill{Name: "c", Source: "shared", Path: "/r/.agents/skills/c"})
+		model.Skill{Name: "c", Source: "shared", Path: testcheck.Abs("/r/.agents/skills/c")})
 	codex.refused = []string{""} // mine is nowhere Codex's Trash takes from
-	claude.refused = []string{"/r/.claude/skills/b", "/r/.agents/skills/c"}
+	claude.refused = []string{testcheck.Abs("/r/.claude/skills/b"), testcheck.Abs("/r/.agents/skills/c")}
 	ctx := context.Background()
 	can := func(agent string) []string {
-		l, err := svc.List(ctx, agent, "/r")
+		l, err := svc.List(ctx, agent, testcheck.Abs("/r"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -462,12 +465,12 @@ func TestListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 	if got := can("codex"); !reflect.DeepEqual(got, want) {
 		t.Errorf("codex's:\n%q\nwant\n%q", got, want)
 	}
-	for _, p := range []string{"/r/.agents/skills/b", file} {
-		if err := svc.Trash(ctx, "codex", "/r", p); err == nil {
+	for _, p := range []string{testcheck.Abs("/r/.agents/skills/b"), file} {
+		if err := svc.Trash(ctx, "codex", testcheck.Abs("/r"), p); err == nil {
 			t.Errorf("%s went to the Trash", p)
 		}
 	}
-	if err := svc.Link(ctx, "claude", "/r", "/r/.agents/skills/c"); err == nil {
+	if err := svc.Link(ctx, "claude", testcheck.Abs("/r"), testcheck.Abs("/r/.agents/skills/c")); err == nil {
 		t.Error("linked what Claude refuses")
 	}
 	if len(*calls) != 0 {
@@ -479,13 +482,13 @@ func TestListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 // so the app can show it; an agent Nushi doesn't link for has no Link to
 // explain.
 func TestListSaysWhyTrashAndLinkRefuse(t *testing.T) {
-	testcheck.Home(t, "/r")
+	testcheck.Home(t, testcheck.Abs("/r"))
 	svc, codex, _ := fakesWithCodex()
 	claude, _ := svc.readers["claude"].(*fakeClaude)
-	codex.list.Skills = append(codex.list.Skills, model.Skill{Name: "c", Source: "shared", Path: "/r/.agents/skills/c"})
-	claude.refused = []string{"/r/.claude/skills/b", "/r/.agents/skills/c"}
+	codex.list.Skills = append(codex.list.Skills, model.Skill{Name: "c", Source: "shared", Path: testcheck.Abs("/r/.agents/skills/c")})
+	claude.refused = []string{testcheck.Abs("/r/.claude/skills/b"), testcheck.Abs("/r/.agents/skills/c")}
 	why := func(agent string) map[string]string {
-		l, err := svc.List(context.Background(), agent, "/r")
+		l, err := svc.List(context.Background(), agent, testcheck.Abs("/r"))
 		testcheck.NoErr(t, err)
 		out := map[string]string{}
 		for _, s := range l.Skills {
@@ -495,8 +498,8 @@ func TestListSaysWhyTrashAndLinkRefuse(t *testing.T) {
 	}
 	want := map[string]string{
 		"own": `trash "" link ""`, "a": `trash "" link ""`,
-		"b": `trash "claude refuses ~/.claude/skills/b" link ""`,
-		"c": `trash "" link "claude refuses ~/.agents/skills/c"`,
+		"b": fmt.Sprintf(`trash %q link ""`, "claude refuses "+filepath.FromSlash("~/.claude/skills/b")),
+		"c": fmt.Sprintf(`trash "" link %q`, "claude refuses "+filepath.FromSlash("~/.agents/skills/c")),
 	}
 	if got := why("claude"); !reflect.DeepEqual(got, want) {
 		t.Errorf("claude's:\n%q\nwant\n%q", got, want)
