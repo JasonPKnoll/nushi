@@ -253,7 +253,16 @@ bool BrowserTab::Watch() {
             args->get_IsUserInitiated(&user);
             std::wstring url = UriOf(args);
             auto tab = self.lock();
-            if (!tab || !user || !browser::IsWebPage(url)) return S_OK;
+            if (!tab || !user) return S_OK;
+            // A mail address with a target, as mail links often have, opens
+            // in the mail app as one without does.
+            auto a = browser::Parse(url);
+            if (a && a->scheme == L"mailto") {
+              tab->Say("mail", {{EncodableValue("url"),
+                                 EncodableValue(strings::Narrow(url))}});
+              return S_OK;
+            }
+            if (!browser::IsWebPage(url)) return S_OK;
             // The page's own navigation, which the tab's rules then judge
             // as any of the page's: a host's Navigate is an address the
             // user typed to Chromium, sent with the other site's
