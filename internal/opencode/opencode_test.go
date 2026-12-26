@@ -60,7 +60,7 @@ func TestConfigDir(t *testing.T) {
 	home := t.TempDir()
 	for _, c := range []struct{ xdg, own, want string }{
 		{"", "", filepath.Join(home, ".config", "opencode")},
-		{"/x/config", "", filepath.Join("/x/config", "opencode")},
+		{"/x/config", "", filepath.FromSlash("/x/config/opencode")},
 		{"", "/own", "/own"},
 		{"/x/config", "/own", "/own"},
 	} {
