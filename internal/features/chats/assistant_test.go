@@ -3,7 +3,6 @@ package chats
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // newAssistant is a service of a Claude-shaped fake agent with the
@@ -90,8 +88,7 @@ func TestOtherChatsAreNotTheAssistants(t *testing.T) {
 // A notice from outside the chat goes after its last item, as an event,
 // and into the chat's copy.
 func TestANoticeFromOutsideTheChat(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, _, c := newAssistant(t, Options{Copies: store})
 	testcheck.NoErr(t, svc.Prompt(t.Context(), c.id, model.Message{Text: "Every weekday at nine, look at my calendar."}, SendIdle))
 	idle(t, c)

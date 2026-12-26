@@ -1,14 +1,12 @@
 package chats
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/chattext"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // A missed run's offer is a notice of its own after the last item, kept
@@ -16,8 +14,7 @@ import (
 // one: its next offer replaces it, another schedule's stays. The asleep
 // chat stays asleep and unmarked, and no offer is a day file's line.
 func TestARunOfferPerSchedule(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, agent, c := newAssistant(t, Options{Copies: store})
 	turn(t, svc, c, "hello")
 	testcheck.NoErr(t, svc.Sleep(c.id))

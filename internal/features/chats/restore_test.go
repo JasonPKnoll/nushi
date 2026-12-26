@@ -254,8 +254,7 @@ func (s *slowCopies) Read(chat string) ([]model.Item, error) {
 // is looked up meanwhile, and the chat itself, found again, is the one
 // being read, its transcript there once its lock is had.
 func TestLookupReadsTheCopyOutsideTheServiceLock(t *testing.T) {
-	store, err := transcripts.Open(t.TempDir())
-	testcheck.NoErr(t, err)
+	store := copiesAt(t, t.TempDir())
 	testcheck.NoErr(t, store.Append("slow", []model.Item{{ID: "m1", Kind: model.AgentMessage, Text: "kept"}}, []string{""}))
 	copies := &slowCopies{Copies: store, chat: "slow", reading: make(chan struct{}), held: make(chan struct{})}
 	stored := []model.ChatRecord{{ID: "slow", Agent: "claude", Archived: true}, {ID: "fast", Agent: "claude", Archived: true}}

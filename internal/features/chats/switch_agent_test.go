@@ -3,7 +3,6 @@ package chats
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // codexSession is a Codex-shaped session/new answer: its own modes and
@@ -38,8 +36,7 @@ func newSwitchRig(t *testing.T) *switchRig {
 	r := &switchRig{claude: &fakeAgent{deletes: true}, codex: &fakeAgent{}, ev: &events{}, home: t.TempDir()}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &r.claude.session))
 	testcheck.NoErr(t, json.Unmarshal([]byte(codexSession), &r.codex.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	modes := &memModes{}
 	testcheck.NoErr(t, modes.SetMode("codex", "full-access"))
 	r.svc = newService(t, []Kind{

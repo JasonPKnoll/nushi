@@ -12,7 +12,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // deletedFrom are the sessions the agent deleted from its history.
@@ -108,8 +107,7 @@ func TestAnAgentsDeleteSaysWhatElseStays(t *testing.T) {
 		"the copy":             {true, false, true, copyStays},
 	} {
 		t.Run(name, func(t *testing.T) {
-			store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-			testcheck.NoErr(t, err)
+			store := newCopies(t)
 			var copies Copies = store
 			if tc.stuck {
 				copies = stuckCopies{store}
