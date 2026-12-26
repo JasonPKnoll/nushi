@@ -81,10 +81,17 @@ func TestWhatAPluginEntryIs(t *testing.T) {
 	testcheck.NoErr(t, os.Symlink("../outside.ts", filepath.Join(project, "out.ts")))
 	const file, imported = "Plugin, not imported while it is a file: opencode takes only a folder: ", "Plugin, imported at once: "
 	const copiedIn = "Plugin named by a file or a variable, imported at once: "
+	// The project as a config spells it: with slashes, which Windows takes
+	// too and JSON needs no escape for, and as a file URL.
+	slashed := filepath.ToSlash(project)
+	url := "file://" + slashed
+	if !strings.HasPrefix(slashed, "/") {
+		url = "file:///" + slashed // a drive's path: file:///C:/...
+	}
 	entries := [][2]string{ // an entry, and its row
 		{`"./file.ts"`, file + "./file.ts"},
-		{`"file://` + project + `/file.ts"`, file + "file://" + project + "/file.ts"},
-		{`"` + project + `/file.ts"`, file + project + "/file.ts"},
+		{`"` + url + `/file.ts"`, file + url + "/file.ts"},
+		{`"` + slashed + `/file.ts"`, file + slashed + "/file.ts"},
 		{`"./link.ts"`, file + "./link.ts"},
 		{`{"package": "./dir/../file.ts"}`, file + "./dir/../file.ts"},
 		{`"./dir"`, imported + "./dir"},

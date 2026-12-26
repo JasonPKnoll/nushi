@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -185,7 +186,7 @@ func pluginIsFile(dir, name string) bool {
 		if err != nil || u.Host != "" {
 			return false
 		}
-		name = filepath.FromSlash(u.Path)
+		name = urlPath(u.Path)
 	case !filepath.IsAbs(name):
 		name = filepath.Join(dir, name)
 	}
@@ -200,6 +201,16 @@ func pluginIsFile(dir, name string) bool {
 	defer root.Close() //nolint:errcheck // read-only
 	fi, err := root.Stat(rel)
 	return err == nil && fi.Mode().IsRegular()
+}
+
+// urlPath is a file URL's path as the system spells it: on Windows the
+// slash before a drive goes, file:///C:/x being C:\x, as Node's
+// fileURLToPath has it.
+func urlPath(p string) string {
+	if runtime.GOOS == "windows" && len(p) > 2 && p[0] == '/' && p[2] == ':' {
+		p = p[1:]
+	}
+	return filepath.FromSlash(p)
 }
 
 // providerRuns adds what a config's model providers do with the user's
