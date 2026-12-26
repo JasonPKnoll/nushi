@@ -185,6 +185,7 @@ For daemon tests, install Go and clone with `core.autocrlf` set to false to avoi
 
 - `GOOS=windows CGO_ENABLED=0 go build ./...`
 - `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave`
+- `go test ./internal/transcripts`
 - `go test -run '^TestPipe' ./internal/agentproc`
 - `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
 - `go test -run TestReadCountsLinks ./internal/filewatch`

@@ -115,6 +115,13 @@ func Home(t *testing.T, dir string) {
 	}
 }
 
+// ModeBits says whether files keep Unix mode bits, which a test of a
+// file's mode checks only where they do: not on Windows, where Go makes a
+// file's mode up from its read-only attribute (0666 or 0444, a folder
+// 0777) and its access is its access list, the data folder's protected
+// one there (ADR 0124).
+const ModeBits = runtime.GOOS != "windows"
+
 // homes are the variables that move an agent's or a CLI's own folder
 // away from the home folder, which Nushi reads: one set in a developer's
 // shell would win over a test's temp home. Pi's are its flavours'
