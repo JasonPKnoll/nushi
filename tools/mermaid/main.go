@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -77,10 +78,20 @@ func install() {
 	}
 	cache, err := os.UserCacheDir()
 	check(err)
-	body, err := locked(p, filepath.Join(cache, "nushi", "mermaid"), fetch)
+	body, err := locked(p, filepath.Join(cache, cacheFolder(runtime.GOOS), "mermaid"), fetch)
 	check(err)
 	check(writeAtomic(outPath, body))
 	log.Printf("mermaid %s: %s, %d KB", p.version, outPath, len(body)>>10)
+}
+
+// cacheFolder is the build's own folder in the user's cache folder:
+// nushi, but nushi-build on Windows, whose cache folder is %LOCALAPPDATA%,
+// where Nushi (the same name to Windows) is the daemon's data folder.
+func cacheFolder(goos string) string {
+	if goos == "windows" {
+		return "nushi-build"
+	}
+	return "nushi"
 }
 
 // locked is p's file: from the cache folder when it holds it, else from

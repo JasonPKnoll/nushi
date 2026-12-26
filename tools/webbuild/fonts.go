@@ -25,6 +25,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -122,7 +123,13 @@ func mirrorFonts(dir, mainJS, boot string) (int, int) {
 	}
 	cache, err := os.UserCacheDir()
 	check(err)
-	cache = filepath.Join(cache, "nushi", "fallback-fonts")
+	// On Windows the cache folder is %LOCALAPPDATA%, whose Nushi (the same
+	// name to Windows) is the daemon's data folder: nushi-build there.
+	folder := "nushi"
+	if runtime.GOOS == "windows" {
+		folder = "nushi-build"
+	}
+	cache = filepath.Join(cache, folder, "fallback-fonts")
 	total := 0
 	forEach(len(fonts), func(i int) error {
 		f := fonts[i]

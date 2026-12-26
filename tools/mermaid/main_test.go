@@ -61,3 +61,15 @@ func TestLockedRefusesOtherBytes(t *testing.T) {
 		t.Errorf("cached %v", entries)
 	}
 }
+
+// TestCacheFolderMissesWindowsDataFolder checks the cache is never Nushi's
+// data folder: on Windows both would be in %LOCALAPPDATA%, and Windows
+// doesn't tell nushi from Nushi.
+func TestCacheFolderMissesWindowsDataFolder(t *testing.T) {
+	if got := cacheFolder("windows"); got != "nushi-build" {
+		t.Errorf("windows: %s, want nushi-build", got)
+	}
+	if got := cacheFolder("linux"); got != "nushi" {
+		t.Errorf("linux: %s, want nushi", got)
+	}
+}
