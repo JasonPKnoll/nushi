@@ -36,15 +36,15 @@ func day(h, m int) time.Time { return time.Date(2026, 3, 10, h, m, 0, 0, tokyo) 
 func activitySet(on bool) (*Set, *fakeChats) {
 	f := someChats()
 	f.activity = []model.ChatActivity{
-		{Record: model.ChatRecord{ID: "review", Agent: "ante", Title: "Review the cart", Folder: "/work/shop-wt/cart", HasMessages: true,
-			Worktree: &model.Worktree{Path: "/work/shop-wt/cart", Repo: "/work/shop"}}, Status: model.Status{Busy: true}, Copy: true, Untimed: 2,
+		{Record: model.ChatRecord{ID: "review", Agent: "ante", Title: "Review the cart", Folder: testcheck.Abs("/work/shop-wt/cart"), HasMessages: true,
+			Worktree: &model.Worktree{Path: testcheck.Abs("/work/shop-wt/cart"), Repo: testcheck.Abs("/work/shop")}}, Status: model.Status{Busy: true}, Copy: true, Untimed: 2,
 			Turns: []model.TurnActivity{
 				{Prompt: &model.Item{Text: "Review the cart's totals", Sent: day(9, 0)}, Reply: &model.Item{Text: "The tax is added twice.", Sent: day(9, 4)}, End: "done"},
 				{Prompt: &model.Item{Text: "Fix it", Sent: day(10, 0)}, End: "failed: the model is overloaded"},
 			}},
-		{Record: model.ChatRecord{ID: "gone", Agent: "claude", Title: "Archived work", Folder: "/work/blog", Archived: true, HasMessages: true}, Copy: true,
+		{Record: model.ChatRecord{ID: "gone", Agent: "claude", Title: "Archived work", Folder: testcheck.Abs("/work/blog"), Archived: true, HasMessages: true}, Copy: true,
 			Turns: []model.TurnActivity{{Prompt: &model.Item{Text: "Tidy the notes", Sent: day(11, 30)}, End: "stopped"}}},
-		{Record: model.ChatRecord{ID: "old", Agent: "claude", Title: "Fix the footer", Folder: "/work/blog", HasMessages: true}, Status: model.Status{Asleep: true}},
+		{Record: model.ChatRecord{ID: "old", Agent: "claude", Title: "Fix the footer", Folder: testcheck.Abs("/work/blog"), HasMessages: true}, Status: model.Status{Asleep: true}},
 		{Record: model.ChatRecord{ID: "caller", Agent: "claude", Title: "Plan the release"}, Copy: true},
 	}
 	s := &Set{now: func() time.Time { return time.Date(2026, 3, 11, 8, 0, 0, 0, tokyo) }}
@@ -81,14 +81,14 @@ func TestChatsActivity(t *testing.T) {
 		t.Errorf("listed %v", names)
 	}
 	want := activityAnswer{From: "2026-03-10T00:00:00+09:00", To: "2026-03-11T00:00:00+09:00", Chats: []activityChat{
-		{ID: "review", Title: "Review the cart", Agent: "Ante", Folder: "/work/shop-wt/cart", Project: "/work/shop", State: "working", Untimed: 2,
+		{ID: "review", Title: "Review the cart", Agent: "Ante", Folder: testcheck.Abs("/work/shop-wt/cart"), Project: testcheck.Abs("/work/shop"), State: "working", Untimed: 2,
 			Turns: []activityTurn{
 				{Asked: "2026-03-10T09:00:00+09:00", Prompt: "Review the cart's totals", Replied: "2026-03-10T09:04:00+09:00", Reply: "The tax is added twice.", Ended: "done"},
 				{Asked: "2026-03-10T10:00:00+09:00", Prompt: "Fix it", Ended: "failed: the model is overloaded"},
 			}},
-		{ID: "gone", Title: "Archived work", Agent: "Claude", Folder: "/work/blog", Archived: true, State: "archived",
+		{ID: "gone", Title: "Archived work", Agent: "Claude", Folder: testcheck.Abs("/work/blog"), Archived: true, State: "archived",
 			Turns: []activityTurn{{Asked: "2026-03-10T11:30:00+09:00", Prompt: "Tidy the notes", Ended: "stopped"}}},
-		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: "/work/blog", State: "asleep", NoCopy: true},
+		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: testcheck.Abs("/work/blog"), State: "asleep", NoCopy: true},
 	}}
 	if text != marshal(want) {
 		t.Errorf("answered\n%s\nwant\n%s", text, marshal(want))
@@ -194,7 +194,7 @@ func TestChatsActivityStopsAtItsSize(t *testing.T) {
 // the note that a turn there ended says how it ended (ADR 0170).
 func TestChatsActivityFromAChat(t *testing.T) {
 	s, f := activitySet(true)
-	f.activity = []model.ChatActivity{{Record: model.ChatRecord{ID: "seeds", Agent: "claude", Title: "Seed list", Folder: "/work/garden", HasMessages: true}, Copy: true,
+	f.activity = []model.ChatActivity{{Record: model.ChatRecord{ID: "seeds", Agent: "claude", Title: "Seed list", Folder: testcheck.Abs("/work/garden"), HasMessages: true}, Copy: true,
 		Turns: []model.TurnActivity{
 			{Prompt: &model.Item{Text: "Update the seed list.", Sent: day(3, 0), FromChat: &model.FromChat{ID: "asst", Title: "Assistant"}}, End: "done"},
 			{Prompt: &model.Item{Sent: day(3, 9), FromChat: &model.FromChat{ID: "prices", Title: "Price labels", Ended: model.ChatEndedDone}}, End: "done"},

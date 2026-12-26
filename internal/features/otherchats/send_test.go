@@ -88,11 +88,11 @@ func (f *fakeChats) AgentStates() []model.AgentState { return f.agents }
 func sendSet() (*Set, *fakeChats) {
 	f := someChats()
 	f.records = append(f.records, assistantRecord,
-		model.ChatRecord{ID: "scratch", Agent: "claude", Title: "Try an idea", Folder: "/data/scratch/x", Scratch: true})
+		model.ChatRecord{ID: "scratch", Agent: "claude", Title: "Try an idea", Folder: testcheck.Abs("/data/scratch/x"), Scratch: true})
 	f.agents = []model.AgentState{{Name: "claude", Title: "Claude", Ready: true}, {Name: "codex", Title: "Codex", Ready: true}, {Name: "ante", Title: "Ante"}}
 	s := &Set{}
 	s.Use(f)
-	s.UseDeps(Deps{Untrusted: func(agent, folder string) bool { return agent == "codex" && folder == "/work/blog" }})
+	s.UseDeps(Deps{Untrusted: func(agent, folder string) bool { return agent == "codex" && folder == testcheck.Abs("/work/blog") }})
 	return s, f
 }
 
@@ -213,7 +213,7 @@ func TestAHiddenSessionCantMessageChats(t *testing.T) {
 	if slices.Contains(names, sendTool) || slices.Contains(names, newTool) || slices.Contains(names, renameTool) || !slices.Contains(names, readTool) {
 		t.Errorf("listed %v", names)
 	}
-	for tool, args := range map[string]string{sendTool: `{"id":"old","text":"hi"}`, newTool: `{"text":"hi","project":"/work/shop"}`,
+	for tool, args := range map[string]string{sendTool: `{"id":"old","text":"hi"}`, newTool: `{"text":"hi","project":` + jsonAbs("/work/shop") + `}`,
 		renameTool: `{"id":"old","title":"Rye labels"}`} {
 		if _, err := callAs(t, s, hidden, tool, args); err != errTool { //nolint:errorlint // the very value
 			t.Errorf("%s: %v", tool, err)
@@ -231,27 +231,27 @@ func TestChatNew(t *testing.T) {
 	s, f := sendSet()
 	text, err := callAs(t, s, caller, newTool, `{"text":"Split off the price labels.","notify":true}`)
 	testcheck.NoErr(t, err)
-	if text != `{"id":"newchat","project":"/work/shop","agent":"Claude","state":"working"}` {
+	if text != `{"id":"newchat","project":`+jsonAbs("/work/shop")+`,"agent":"Claude","state":"working"}` {
 		t.Errorf("answer %s", text)
 	}
 	if len(f.sent) != 1 || f.sent[0].to != "newchat" || f.sent[0].text != "Split off the price labels." || !f.sent[0].run.Notify || f.sent[0].run.Hop != 1 {
 		t.Errorf("sent %+v", f.sent)
 	}
 	for _, tc := range []struct{ args, started, project string }{
-		{`{"text":"hi","project":"/work/shop-wt/cart","agent":"codex"}`, "codex in /work/shop-wt/cart by caller", "/work/shop"},
-		{`{"text":"hi","project":"/work/shop/","agent":"CLAUDE"}`, "claude in /work/shop by caller", "/work/shop"},
-		{`{"text":"hi","project":"/work/blog"}`, "claude in /work/blog by caller", "/work/blog"},
+		{`{"text":"hi","project":` + jsonAbs("/work/shop-wt/cart") + `,"agent":"codex"}`, "codex in " + testcheck.Abs("/work/shop-wt/cart") + " by caller", jsonAbs("/work/shop")},
+		{`{"text":"hi","project":` + jsonAbs("/work/shop/") + `,"agent":"CLAUDE"}`, "claude in " + testcheck.Abs("/work/shop") + " by caller", jsonAbs("/work/shop")},
+		{`{"text":"hi","project":` + jsonAbs("/work/blog") + `}`, "claude in " + testcheck.Abs("/work/blog") + " by caller", jsonAbs("/work/blog")},
 	} {
 		text, err := callAs(t, s, caller, newTool, tc.args)
 		testcheck.NoErr(t, err)
-		if got := f.started[len(f.started)-1]; got != tc.started || !strings.Contains(text, `"project":"`+tc.project+`"`) {
+		if got := f.started[len(f.started)-1]; got != tc.started || !strings.Contains(text, `"project":`+tc.project) {
 			t.Errorf("%s: started %q, answer %s", tc.args, got, text)
 		}
 	}
 	// From a worktree chat, the new chat works on the same code.
 	_, err = callAs(t, s, tools.Grant{Chat: "review"}, newTool, `{"text":"hi","agent":"Claude"}`)
 	testcheck.NoErr(t, err)
-	if got := f.started[len(f.started)-1]; got != "claude in /work/shop-wt/cart by review" {
+	if got := f.started[len(f.started)-1]; got != "claude in "+testcheck.Abs("/work/shop-wt/cart")+" by review" {
 		t.Errorf("from a worktree: %q", got)
 	}
 }
@@ -262,10 +262,10 @@ func TestChatNewInAWorktree(t *testing.T) {
 	s, f := sendSet()
 	_, err := callAs(t, s, tools.Grant{Chat: "review"}, newTool, `{"text":"hi","agent":"Claude","worktree":true}`)
 	testcheck.NoErr(t, err)
-	if want := (model.ChatStart{Agent: "claude", Folder: "/work/shop-wt/cart", StartedBy: "review", Worktree: true}); f.asked != want {
+	if want := (model.ChatStart{Agent: "claude", Folder: testcheck.Abs("/work/shop-wt/cart"), StartedBy: "review", Worktree: true}); f.asked != want {
 		t.Errorf("asked for %+v", f.asked)
 	}
-	if _, err = callAs(t, s, caller, newTool, `{"text":"hi","project":"/work/blog","agent":"Codex","worktree":true}`); err == nil || !strings.Contains(err.Error(), "nobody trusted it") {
+	if _, err = callAs(t, s, caller, newTool, `{"text":"hi","project":`+jsonAbs("/work/blog")+`,"agent":"Codex","worktree":true}`); err == nil || !strings.Contains(err.Error(), "nobody trusted it") {
 		t.Errorf("of a folder nobody trusted: %v", err)
 	}
 }
@@ -292,7 +292,7 @@ func TestChatNewRefuses(t *testing.T) {
 		set        func(*fakeChats)
 		want       string
 	}{
-		{"no text", `{"project":"/work/shop"}`, caller, nil, errNewArgs.Error()},
+		{"no text", `{"project":` + jsonAbs("/work/shop") + `}`, caller, nil, errNewArgs.Error()},
 		{"a key it doesn't take", `{"text":"hi","branch":"rye"}`, caller, nil, errNewArgs.Error()},
 		{"a mode", `{"text":"hi","mode":"bypass"}`, caller, nil, errNewArgs.Error()},
 		{"a model too long", `{"text":"hi","model":"` + strings.Repeat("m", maxModel+1) + `"}`, caller, nil, errNewArgs.Error()},
@@ -303,20 +303,20 @@ func TestChatNewRefuses(t *testing.T) {
 		{"notify from a side session", `{"text":"hi","notify":true}`, tools.Grant{Chat: "caller", Side: true}, nil, errNotifySide.Error()},
 		{"the assistant with no project", `{"text":"hi"}`, tools.Grant{Chat: "helper"}, nil, errNameProject.Error()},
 		{"a scratch chat with no project", `{"text":"hi"}`, tools.Grant{Chat: "scratch"}, nil, errNameProject.Error()},
-		{"a folder no chat has", `{"text":"hi","project":"/work/elsewhere"}`, caller, nil, errFolder.Error()},
+		{"a folder no chat has", `{"text":"hi","project":` + jsonAbs("/work/elsewhere") + `}`, caller, nil, errFolder.Error()},
 		{"a relative folder", `{"text":"hi","project":"work/shop"}`, caller, nil, errFolder.Error()},
-		{"an archived chat's folder alone", `{"text":"hi","project":"/work/archive-only"}`, caller,
+		{"an archived chat's folder alone", `{"text":"hi","project":` + jsonAbs("/work/archive-only") + `}`, caller,
 			func(f *fakeChats) {
-				f.records = append(f.records, model.ChatRecord{ID: "a2", Folder: "/work/archive-only", Archived: true})
+				f.records = append(f.records, model.ChatRecord{ID: "a2", Folder: testcheck.Abs("/work/archive-only"), Archived: true})
 			}, errFolder.Error()},
-		{"the assistant's home", `{"text":"hi","project":"/data/assistant/home"}`, caller, nil, errFolder.Error()},
-		{"a scratch folder", `{"text":"hi","project":"/data/scratch/x"}`, caller, nil, errFolder.Error()},
+		{"the assistant's home", `{"text":"hi","project":` + jsonAbs("/data/assistant/home") + `}`, caller, nil, errFolder.Error()},
+		{"a scratch folder", `{"text":"hi","project":` + jsonAbs("/data/scratch/x") + `}`, caller, nil, errFolder.Error()},
 		{"hop limit", `{"text":"hi"}`, caller, func(f *fakeChats) { f.hop = maxHops - 1 }, errHops.Error()},
 		{"resting", `{"text":"hi"}`, caller, func(f *fakeChats) { f.resting = true }, errRestarting.Error()},
 		{"an agent not ready", `{"text":"hi","agent":"Ante"}`, caller, nil, "That agent can't start on this computer. Ready: Claude, Codex."},
 		{"an agent unknown", `{"text":"hi","agent":"Nobody"}`, caller, nil, "That agent can't start on this computer. Ready: Claude, Codex."},
 		{"its own agent not ready", `{"text":"hi"}`, tools.Grant{Chat: "review"}, nil, "That agent can't start on this computer. Ready: Claude, Codex."},
-		{"untrusted", `{"text":"hi","project":"/work/blog","agent":"Codex"}`, caller, nil,
+		{"untrusted", `{"text":"hi","project":` + jsonAbs("/work/blog") + `,"agent":"Codex"}`, caller, nil,
 			"That folder runs its own code for Codex and nobody trusted it. Ask the user to start a Codex chat there."},
 		{"a session that doesn't open", `{"text":"hi","agent":"Codex"}`, caller,
 			func(f *fakeChats) { f.startErr = errors.New("couldn't start Codex: not signed in") }, "Couldn't start Codex: not signed in"},

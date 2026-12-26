@@ -12,7 +12,7 @@ import (
 
 // assistantRecord is the assistant's chat as a record from before it was
 // named, titled by its first message.
-var assistantRecord = model.ChatRecord{ID: "helper", Agent: "claude", Title: "What is on today", Folder: "/data/assistant/home",
+var assistantRecord = model.ChatRecord{ID: "helper", Agent: "claude", Title: "What is on today", Folder: testcheck.Abs("/data/assistant/home"),
 	Assistant: true, HasMessages: true, Updated: time.Date(2026, 3, 4, 14, 0, 0, 0, time.UTC)}
 
 // A project chat's chats_list, chat_read and chats_activity list the
