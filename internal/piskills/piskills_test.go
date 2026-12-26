@@ -42,7 +42,7 @@ func setup(t *testing.T) (agent, top, deeper string) {
 	agent, _ = filepath.EvalSymlinks(t.TempDir())
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", agent)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	above, _ := filepath.EvalSymlinks(t.TempDir())
 	top = filepath.Join(above, "repo")
 	deeper = filepath.Join(top, "sub", "deeper")
@@ -225,7 +225,7 @@ func TestSetSkillOnRefusedPastYourBrokenSettings(t *testing.T) {
 func TestPiGHasItsOwnFolders(t *testing.T) {
 	agent, home, repo := t.TempDir(), t.TempDir(), realpath.Of(t.TempDir())
 	t.Setenv("PIG_CODING_AGENT_DIR", agent)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	skill(t, filepath.Join(agent, "skills"), "mine")
 	skill(t, filepath.Join(repo, ".pig", "skills"), "theirs")
 	skill(t, filepath.Join(repo, ".pi", "skills"), "other")

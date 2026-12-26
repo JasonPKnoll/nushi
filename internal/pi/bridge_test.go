@@ -629,7 +629,7 @@ func TestFlattenQuotesSpacedPaths(t *testing.T) {
 // home.
 func TestFlavorsFolders(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 	if got, want := Pi.AgentDir(), filepath.Join(home, ".pi", "agent"); got != want {
 		t.Errorf("Pi's agent folder = %s, want %s", got, want)

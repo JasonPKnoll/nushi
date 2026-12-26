@@ -25,7 +25,7 @@ func checked(rs []root) []testcheck.Root {
 // are yours.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	folder := filepath.Join(home, "project")
 	claude := "Claude’s " + filepath.Join(home, ".claude", "skills")
 	project := "In this folder only: .ante/skills and Claude’s .claude/skills."
@@ -57,7 +57,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // reads it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	folder := filepath.Join(home, "project")
 	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".ante", "skills"))
 	if slices.ContainsFunc(roots(folder), func(r root) bool { return r.path == filepath.Join(folder, ".ante", "skills") }) {

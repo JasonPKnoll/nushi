@@ -20,7 +20,7 @@ func folders(t *testing.T) (base, home string) {
 	testcheck.NoErr(t, err)
 	home = filepath.Join(base, "home")
 	testcheck.NoErr(t, os.MkdirAll(home, 0o700))
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("OPENCODE_CONFIG_DIR", "")
 	return base, home

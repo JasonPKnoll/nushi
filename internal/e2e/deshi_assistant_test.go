@@ -44,7 +44,7 @@ func TestTheAssistantKeepsDeshisSessionWithARefusedKey(t *testing.T) {
 // session.
 func TestTheAssistantKeepsDeshisSessionOverASkill(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	b := newBakery(t, fake.Reply{fake.Text("Kneaded.")}, fake.Reply{fake.Text("Baked.")})
 	b.skill(home, "proof", proof(proofs, proofSteps))
 	b.skill(home, "glaze", "---\nname: glaze\nGlaze it.\n")

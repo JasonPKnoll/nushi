@@ -40,7 +40,7 @@ func setup(t *testing.T) (codexHome, home, top, deeper string) {
 	codexHome, _ = filepath.EvalSymlinks(t.TempDir())
 	home, _ = filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("CODEX_HOME", codexHome)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	above, _ := filepath.EvalSymlinks(t.TempDir())
 	top = filepath.Join(above, "repo")
 	deeper = filepath.Join(top, "sub", "deeper")

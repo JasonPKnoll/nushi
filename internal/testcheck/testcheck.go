@@ -105,6 +105,16 @@ func RunInTempHome(m *testing.M) {
 	m.Run()
 }
 
+// Home makes dir the home folder for the rest of t: HOME, and on Windows
+// USERPROFILE too, which os.UserHomeDir reads there in place of HOME.
+func Home(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	if runtime.GOOS == "windows" {
+		t.Setenv("USERPROFILE", dir)
+	}
+}
+
 // homes are the variables that move an agent's or a CLI's own folder
 // away from the home folder, which Nushi reads: one set in a developer's
 // shell would win over a test's temp home. Pi's are its flavours'

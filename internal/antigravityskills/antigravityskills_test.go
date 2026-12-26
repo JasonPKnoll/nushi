@@ -20,7 +20,7 @@ func skill(t *testing.T, root, dir, front string) {
 func setup(t *testing.T) (home, top, sub string) {
 	t.Helper()
 	home, _ = filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	above, _ := filepath.EvalSymlinks(t.TempDir())
 	top = filepath.Join(above, "repo")
 	sub = filepath.Join(top, "pkg")

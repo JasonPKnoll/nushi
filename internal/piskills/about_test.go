@@ -27,7 +27,7 @@ func checked(rs []root) []testcheck.Root {
 // isn't.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	folder := filepath.Join(home, "project")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
@@ -71,7 +71,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	for _, f := range []pi.Flavor{pi.Pi, pi.PiG} {
 		t.Setenv(f.Env+"_CODING_AGENT_DIR", "")

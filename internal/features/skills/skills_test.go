@@ -186,7 +186,7 @@ func TestASharedRowHasThePagesAgentsWords(t *testing.T) {
 // that of the page's agent.
 func TestASkillThatAnAgentCantUse(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	calls := &[]string{}
 	shared := func(name, state, problem string) model.Skill {
 		return model.Skill{Name: name, Source: "shared", Path: "/r/.agents/skills/" + name, State: state, Problem: problem}
@@ -321,7 +321,7 @@ func TestListFiles(t *testing.T) {
 // as ~ as the app shows a path; a folder only named like it stays.
 func TestListSaysWhereTheReaderReads(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	svc, calls := fakes()
 	svc.readers["omp"] = &fakeReader{name: "omp", calls: calls, list: model.Skills{About: map[string]string{
 		"user":    "In every folder: skills in " + home + "/elsewhere/skills and " + home + "x/skills.",
@@ -479,7 +479,7 @@ func TestListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 // so the app can show it; an agent Nushi doesn't link for has no Link to
 // explain.
 func TestListSaysWhyTrashAndLinkRefuse(t *testing.T) {
-	t.Setenv("HOME", "/r")
+	testcheck.Home(t, "/r")
 	svc, codex, _ := fakesWithCodex()
 	claude, _ := svc.readers["claude"].(*fakeClaude)
 	codex.list.Skills = append(codex.list.Skills, model.Skill{Name: "c", Source: "shared", Path: "/r/.agents/skills/c"})

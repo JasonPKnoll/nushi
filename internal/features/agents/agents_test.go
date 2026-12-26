@@ -171,7 +171,7 @@ func TestRun(t *testing.T) {
 	t.Setenv("PATH", bin) // the fakes alone
 	chats := &fakeChats{}
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	agy := Agent{Name: "antigravity", Title: "Antigravity", CLI: "agy", Also: []string{filepath.Join(home, ".local", "bin", "agy")}}
 	svc := newService([]Agent{{Name: "claude", Title: "Claude", CLI: "claude"}, {Name: "ante", Title: "Ante", CLI: "ante"}, agy}, chats)
 	if r, err := svc.Run("claude"); err != nil || r.CLI != filepath.Join(bin, "claude") || len(r.Env) == 0 {

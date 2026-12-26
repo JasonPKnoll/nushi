@@ -28,7 +28,7 @@ func checked(rs []root) []testcheck.Root {
 // none in your home folder itself.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	config := filepath.Join(home, ".omp", "agent", "config.yml")
 	top := filepath.Join(home, "code", "repo")
@@ -109,7 +109,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // omp reads them, so the line still names them.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	folder, _ := filepath.EvalSymlinks(t.TempDir())
 	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".codex"))

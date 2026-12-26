@@ -121,7 +121,7 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 // trusting it trusts nothing under it.
 func TestTheHomeFolder(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	testcheck.Write(t, filepath.Join(home, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`)
 	if runs, err := runs(home); err != nil || len(runs) > 0 {

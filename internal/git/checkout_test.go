@@ -70,7 +70,7 @@ func TestTrustRootOnGitFilesThatAreNotFiles(t *testing.T) {
 func TestWorktreeSetKeepsTheConfigChoice(t *testing.T) {
 	home := t.TempDir()
 	testcheck.Write(t, filepath.Join(home, ".gitconfig"), "[not config\n")
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
