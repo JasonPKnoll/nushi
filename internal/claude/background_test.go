@@ -12,6 +12,9 @@ import (
 )
 
 func TestBackgroundCommands(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Claude's background commands aren't followed on Windows yet: their folder there isn't known")
+	}
 	tmp := t.TempDir()
 	t.Setenv("CLAUDE_CODE_TMPDIR", tmp)
 	user := "claude-" + strconv.Itoa(os.Getuid())
