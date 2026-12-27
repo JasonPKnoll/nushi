@@ -88,15 +88,19 @@ done
 # Each "<hex>  <file>", as shasum writes it on a Mac and Linux: Git Bash's
 # shasum and sha256sum mark the file binary ("<hex> *<file>"), and may lack
 # shasum.
-sha256() {
-  if command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$1" | cut -d ' ' -f 1
-  else
-    sha256sum "$1" | cut -d ' ' -f 1
-  fi
-}
 cd dist
 for f in *; do
-  printf '%s  %s\n' "$(sha256 "$f")" "$f" >"$f.sha256"
+  # Assign the command's output directly so set -e sees a read failure.
+  if command -v shasum >/dev/null 2>&1; then
+    sum=$(shasum -a 256 "$f")
+  else
+    sum=$(sha256sum "$f")
+  fi
+  digest=${sum%% *}
+  if ! printf '%s\n' "$digest" | grep -Eq '^[0-9a-f]{64}$' || [ "${#digest}" -ne 64 ]; then
+    echo "tools/release.sh: invalid SHA-256 for $f" >&2
+    exit 1
+  fi
+  printf '%s  %s\n' "$digest" "$f" >"$f.sha256"
 done
 ls -l
