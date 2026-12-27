@@ -184,8 +184,9 @@ On Mac, `orb create arch nushi-linux` creates an OrbStack machine. Copy the file
 For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). The full suite assumes Unix paths, permissions and signals. The Windows job builds the daemon and runs these tests.
 
 - `GOOS=windows CGO_ENABLED=0 go build ./...`
-- `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave`
-- `go test -run '^TestPipe' ./internal/agentproc`
+- `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave ./internal/claude`
+- `go test -run '^TestPipe|TestBareOnWindows|TestExitCodeOnWindows' ./internal/agentproc`
+- `go test -run TestLookPathAlsoTakesExtensions ./internal/features/agents`
 - `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
 - `go test -run TestReadCountsLinks ./internal/filewatch`
 - `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile`

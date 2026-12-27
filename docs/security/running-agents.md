@@ -9,14 +9,17 @@
 Agent CLIs run with your rights and login environment, including secrets. Deshi runs inside the daemon and uses that environment for commands.
 
 - **Reads:** At startup before serving requests, the daemon reads the login environment and finds CLIs on `PATH`.
+  - Ante's, when it isn't on `PATH`, from `$ANTE_HOME/bin` or `~/.ante/bin`, and Antigravity's from `~/.local/bin`. On Windows those are looked for with one of `PATHEXT`'s extensions (`ante.exe`, `agy.exe`; a `.cmd` runs under the batch file rules).
 - **Runs:** Your shell runs its configuration with `-l -i -c`. Until the first successful read, a parallel `-l -c` supplies a fallback.
   - Discovery runs `--version`, `claude auth status` and `freehand acp --help` as you.
+  - A bare version run (`agentproc.Bare`) has only `PATH` and the variables it sets: PiG's with a throwaway home, Antigravity's with your home. On Windows it also keeps `PATHEXT`, `SystemDrive`, `windir` and `ComSpec`, where Windows' own folders and programs are, and `os/exec` adds `SystemRoot`. `USERPROFILE` names the run's home too: the throwaway one for PiG, yours for Antigravity.
   - MCP servers and Skills reuse results while the resolved path, modification time and size match. The cache controls page listings only. Chat startup checks independently.
 - **Writes:** The daemon applies profile and rc variable additions and removals to its own environment and child processes.
   - It leaves your shell config and variables alone. On Mac and Linux it also adopts the shell's `umask` and soft open-files limit.
 - **Sends:** Values stay in daemon and agent memory. DEBUG logs include variable names only. The API reports the shell, completion time and any failure reason.
   - The inherited agent environment excludes `NUSHI_*` and `NUSHID_*`, including tools keys. The chat folder passes as `cwd`.
 - **Limits:** After 5 s Nushi kills the shell and its children. Agent discovery gets 10 s.
+- **Not covered:** On Windows PiG's bare run can still find your real AppData and Documents through the shell's known folders, which don't read the environment.
 - **See:** [ADR 0037](../adr/0037-agents-you-set-up.md), [ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md).
 
 ### Agents messaging other chats

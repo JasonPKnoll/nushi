@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,11 +15,6 @@ import (
 	"github.com/afrase/nushi/internal/regularfile"
 	"github.com/afrase/nushi/internal/secrets"
 )
-
-// outputFile is where Claude says a background command's output goes, in
-// each of its sentences for one ("Command running in background with ID:
-// X.", "…was moved to the background (ID: X)…").
-var outputFile = regexp.MustCompile(`Output is being written to: (/\S+/tasks/[^\s/]+?\.output)(?:\.|\s|$)`)
 
 // BackgroundCommand reads a Bash call that left its command running in the background:
 // the task's id and the file Claude writes its output to. Only what is
@@ -52,8 +46,9 @@ func (Harness) BackgroundCommand(it model.Item) (id, file string, ok bool) {
 // taskFile says whether file is where Claude writes task id's output:
 // <tmp>/claude-<uid>/<project>/<session>/tasks/<id>.output, <tmp> being
 // $CLAUDE_CODE_TMPDIR or /tmp (Claude Code 2.1.314's binary;
-// docs/facts/claude.md). A clean path of that shape under the user's own
-// claude-<uid> folder there, so a text naming another file (a project's
+// docs/facts/claude.md); on Windows <tmp>\claude\…, <tmp> being the temp
+// folder (taskUser, tempRoot). A clean path of that shape under the
+// user's own folder there, so a text naming another file (a project's
 // tasks/x.output, its vendor/claude-<uid>/…) is never read.
 func taskFile(id, file string) bool {
 	if filepath.Clean(file) != file || !filepath.IsAbs(file) || filepath.Base(file) != id+".output" ||
@@ -61,16 +56,17 @@ func taskFile(id, file string) bool {
 		return false
 	}
 	user := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(file)))) // tasks, session, project
-	return filepath.Base(user) == "claude-"+strconv.Itoa(os.Getuid()) && slices.Contains(tempRoots(), filepath.Dir(user))
+	return samePath(filepath.Base(user), taskUser()) &&
+		slices.ContainsFunc(tempRoots(), func(root string) bool { return samePath(root, filepath.Dir(user)) })
 }
 
-// tempRoots are the folders Claude's claude-<uid> folder can be in:
+// tempRoots are the folders Claude's own folder (taskUser) can be in:
 // $CLAUDE_CODE_TMPDIR as the daemon has it (the login shell's, which the
 // daemon applies to its own as its agents start with it: ADR 0048), else
-// /tmp, each also as its real path (/tmp is /private/tmp on the Mac, the
-// path Claude names).
+// tempRoot, each also as its real path (/tmp is /private/tmp on the Mac,
+// the path Claude names).
 func tempRoots() []string {
-	root := "/tmp"
+	root := tempRoot()
 	if d := os.Getenv("CLAUDE_CODE_TMPDIR"); d != "" {
 		root = filepath.Clean(d)
 	}
