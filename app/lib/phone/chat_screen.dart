@@ -16,6 +16,7 @@ import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/inbox_parts.dart' show NotConnected;
 import 'package:nushi/phone/new_chat_screen.dart';
+import 'package:nushi/phone/paste.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/preview_screen.dart';
@@ -155,6 +156,7 @@ class ChatScreen extends StatelessWidget {
                   folder: !assistant,
                   room: room,
                   keyboardOpen: typing,
+                  onPaste: (field) => pasteInto(chat, field),
                 ),
               ),
       ),

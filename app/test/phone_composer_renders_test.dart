@@ -2,6 +2,7 @@
 // in, with cards on it and messages queued, over the keyboard, on small
 // screens and in large text.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/composer_plus.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/phone.dart';
@@ -36,6 +37,7 @@ final Map<String, _State> _states = {
   'empty_keyboard': (status: null, keyboard: true, make: null),
   'busy_draft': (status: null, keyboard: false, make: _written),
   'busy_keyboard': (status: null, keyboard: true, make: _written),
+  'menu': (status: null, keyboard: true, make: _written),
   'lines': (
     status: null,
     keyboard: true,
@@ -82,6 +84,11 @@ Future<void> _draw(
         (size.height * (size.width > size.height ? 0.52 : 0.4)).roundToDouble();
   }
   await tester.pumpAndSettle();
+  if (state == 'menu') {
+    await tester.tap(find.byType(PlusButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Paste'), findsOne);
+  }
   expectTextInside(tester, size.width);
   final at = [
     'chat_box_$state',

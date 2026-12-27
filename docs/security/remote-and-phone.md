@@ -97,6 +97,12 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Pasting into a message
+
+- **Reads:** Tapping **+ › Paste** asks the browser for clipboard items. Nushi reads plain text or, when the item has no text, a PNG. On browsers with only text access it asks for text. Opening **+** alone does not request the clipboard.
+- **Writes:** Text replaces the selection or goes at the cursor. Pictures use the same attachment limits as picked files. Both stay in the draft until you send it.
+- **See:** `app/lib/phone/paste.dart`, `app/lib/phone/paste_web.dart`.
+
 ### Sending a message from the phone
 
 Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.

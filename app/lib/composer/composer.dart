@@ -91,6 +91,7 @@ class Composer extends StatefulWidget {
     this.commands = true,
     this.room,
     this.keyboardOpen = false,
+    this.onPaste,
   });
 
   /// The chat; what's written is its draft, which outlives the box.
@@ -112,6 +113,9 @@ class Composer extends StatefulWidget {
 
   /// Read above the phone's Scaffold, which removes the keyboard inset.
   final bool keyboardOpen;
+
+  /// Paste from the phone’s + menu, with the browser’s permission.
+  final Future<void> Function(EditableTextState)? onPaste;
 
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
@@ -608,6 +612,14 @@ class _ComposerState extends State<Composer> {
             final plus = PlusMenu(
               box: _box,
               locked: _locked,
+              onPaste: widget.onPaste == null
+                  ? null
+                  : () async {
+                      if (_locked) return;
+                      if (_editable() case final field?) {
+                        await widget.onPaste!(field);
+                      }
+                    },
               onStop: stopInMenu
                   ? () => stopTurn(context, chat, widget.daemon)
                   : null,
