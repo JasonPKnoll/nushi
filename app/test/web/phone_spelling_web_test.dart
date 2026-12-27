@@ -128,6 +128,28 @@ void main() {
     expect(area.selectionDirection, 'backward');
     expect(web.document.activeElement, area);
 
+    // A tap beside the text gives the focus to what holds the field: it
+    // comes back, and the keyboard stays. Another field keeps it.
+    Future<void> focusOn(web.HTMLElement e) async {
+      e.focus();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+
+    host.tabIndex = -1;
+    await focusOn(host);
+    expect(web.document.activeElement, area);
+    expect(focus.hasFocus, isTrue);
+    expect(area.selectionStart, 5);
+    final other = web.HTMLInputElement();
+    host.append(other);
+    await focusOn(other);
+    expect(web.document.activeElement, other);
+    expect(focus.hasFocus, isFalse);
+    other.remove();
+    await focusOn(area);
+    expect(focus.hasFocus, isTrue);
+
     area
       ..dispatchEvent(web.Event('compositionstart'))
       ..setRangeText('芽', 5, 9, 'end')

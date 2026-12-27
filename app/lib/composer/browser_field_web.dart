@@ -78,9 +78,7 @@ class BrowserFieldState extends State<BrowserField> {
     }
 
     listen(area, 'focus', () => widget.focus.requestFocus());
-    listen(area, 'blur', () {
-      if (widget.focus.hasFocus) widget.focus.unfocus();
-    });
+    area.addEventListener('blur', _blurred.toJS, options);
     listen(area, 'compositionstart', () => _composing = true);
     listen(area, 'compositionend', () {
       _composing = false;
@@ -102,6 +100,22 @@ class BrowserFieldState extends State<BrowserField> {
         if (widget.focus.hasFocus) _focus(true);
       }).toJS,
     )..observe(area);
+  }
+
+  /// A tap on the card, its buttons or a menu can hand the browser's focus
+  /// to the view Flutter draws in, which closes the keyboard. Take it back,
+  /// as Flutter's own fields do. When the app lets go of the field itself
+  /// ([_focus]) no element gains the focus, and another field that gains it
+  /// keeps it.
+  void _blurred(web.FocusEvent e) {
+    if (!widget.focus.hasFocus) return;
+    final area = _area!;
+    final to = e.relatedTarget;
+    if (to != null && (to as web.Node).contains(area)) {
+      area.focus(web.FocusOptions(preventScroll: true));
+    } else {
+      widget.focus.unfocus();
+    }
   }
 
   void _focus(bool focused) {
