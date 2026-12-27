@@ -113,28 +113,22 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
     r.bottom = r.top + static_cast<LONG>(Int(*args, "height").value_or(0));
     view.controller->put_Bounds(r);
     view.controller->put_IsVisible(Arg<bool>(*args, "visible").value_or(true));
+    view.bounds = r;
     return result->Success();
   }
   if (method == "map") {
     auto host = Arg<std::string>(*args, "host");
     auto folder = Arg<std::string>(*args, "folder");
-    ComPtr<ICoreWebView2_3> web3;
-    if (!host || !folder || FAILED(view.web.As(&web3))) {
-      return result->Error("map", "Can't map a folder");
+    if (!host || !folder) return result->Error("map", "Can't map a folder");
+    bool page = Arg<bool>(*args, "page").value_or(false);
+    auto served = ServedFolder::Open(Wide(*host), Wide(*folder), page);
+    if (!served || !Serve(view, std::move(served))) {
+      return result->Error("map", "Can't map the folder");
     }
-    // One folder a view: the previous root's host goes, or a page under
-    // the new root could still frame the old one's files.
-    std::wstring wide_host = Wide(*host);
-    if (!view.host.empty()) {
-      web3->ClearVirtualHostNameToFolderMapping(view.host.c_str());
-      view.host.clear();
+    if (page && !view.preview) {
+      view.preview = true;
+      presses_.Watch();
     }
-    web3->ClearVirtualHostNameToFolderMapping(wide_host.c_str());
-    HRESULT hr = web3->SetVirtualHostNameToFolderMapping(
-        wide_host.c_str(), Wide(*folder).c_str(),
-        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
-    if (FAILED(hr)) return result->Error("map", "Can't map the folder");
-    view.host = wide_host;
     return result->Success();
   }
   if (method == "load") {
@@ -172,6 +166,7 @@ void WebViews::Handle(const flutter::MethodCall<EncodableValue>& call,
   }
   if (method == "close") {
     view.closed = true;
+    if (view.preview) presses_.Unwatch();
     view.controller->Close();
     views_.erase(found);
     return result->Success();
@@ -206,8 +201,11 @@ void WebViews::Make(int64_t id, const std::wstring& folder, int64_t background,
             shared->Error("make", "The web view wasn't made");
             return S_OK;
           }
-          if (FAILED(controller->get_CoreWebView2(&view->web)) ||
-              !view->web) {
+          // The older filter misses requests from cross-origin frames,
+          // including sandboxed frames that load files from the folder.
+          ComPtr<ICoreWebView2> web;
+          if (FAILED(controller->get_CoreWebView2(&web)) || !web ||
+              FAILED(web.As(&view->web))) {
             controller->Close();
             views_.erase(id);
             shared->Error("make", "The web view wasn't made");
@@ -229,7 +227,12 @@ void WebViews::Make(int64_t id, const std::wstring& folder, int64_t background,
             settings->put_IsStatusBarEnabled(FALSE);
             settings->put_AreDevToolsEnabled(FALSE);
           }
-          Watch(id, view->web.Get());
+          if (!Watch(id, view->web.Get())) {
+            controller->Close();
+            views_.erase(id);
+            shared->Error("make", "Can't watch the web view");
+            return S_OK;
+          }
           shared->Success();
           return S_OK;
         });
@@ -288,9 +291,26 @@ bool WebViews::Allowed(int64_t id, const std::wstring& url) const {
   return PageOf(url) == found->second->page;
 }
 
-void WebViews::Watch(int64_t id, ICoreWebView2* web) {
+// Whether a press on the view (or its browser's menu) lets one
+// navigation or window leave it now, taking that press: IsUserInitiated
+// alone holds for every one within a click's activation window.
+bool WebViews::Pressed(int64_t id) {
+  auto found = views_.find(id);
+  if (found == views_.end() || !found->second->web) return false;
+  UINT32 browser = 0;
+  if (FAILED(found->second->web->get_BrowserProcessId(&browser))) return false;
+  return presses_.Take(browser, parent_, found->second->bounds);
+}
+
+// Register every handler before the app can ask for its first load.
+// A partial registration leaves the view unusable and Make closes it.
+bool WebViews::Watch(int64_t id, ICoreWebView2_22* web) {
   EventRegistrationToken token;
-  web->add_NavigationStarting(
+  bool watched = true;
+  auto require = [&watched](HRESULT hr) {
+    if (FAILED(hr)) watched = false;
+  };
+  require(web->add_NavigationStarting(
       Callback<ICoreWebView2NavigationStartingEventHandler>(
           [this, id, alive = alive_](
               ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) {
@@ -307,7 +327,7 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             args->put_Cancel(TRUE);
             BOOL user = FALSE;
             args->get_IsUserInitiated(&user);
-            if (user) {
+            if (user && Pressed(id)) {
               Tell("leave", {{EncodableValue("id"), EncodableValue(id)},
                              {EncodableValue("url"),
                               EncodableValue(Narrow(url))}});
@@ -315,8 +335,8 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             return S_OK;
           })
           .Get(),
-      &token);
-  web->add_NewWindowRequested(
+      &token));
+  require(web->add_NewWindowRequested(
       Callback<ICoreWebView2NewWindowRequestedEventHandler>(
           [this, id, alive = alive_](
               ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) {
@@ -327,7 +347,7 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             LPWSTR s = nullptr;
             args->get_Uri(&s);
             std::wstring url = Take(s);
-            if (user) {
+            if (user && Pressed(id)) {
               Tell("leave", {{EncodableValue("id"), EncodableValue(id)},
                              {EncodableValue("url"),
                               EncodableValue(Narrow(url))}});
@@ -335,8 +355,8 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             return S_OK;
           })
           .Get(),
-      &token);
-  web->add_NavigationCompleted(
+      &token));
+  require(web->add_NavigationCompleted(
       Callback<ICoreWebView2NavigationCompletedEventHandler>(
           [this, id, alive = alive_](
               ICoreWebView2* sender,
@@ -353,26 +373,67 @@ void WebViews::Watch(int64_t id, ICoreWebView2* web) {
             return S_OK;
           })
           .Get(),
-      &token);
-  web->add_PermissionRequested(
+      &token));
+  // The served folder's requests, answered here, never sent out: a host
+  // no longer served (a request begun before the view's folder changed)
+  // gets a 404.
+  require(web->add_WebResourceRequested(
+      Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+          [this, id, alive = alive_](
+              ICoreWebView2*,
+              ICoreWebView2WebResourceRequestedEventArgs* args) {
+            if (!*alive || !environment_) return S_OK;
+            ComPtr<ICoreWebView2WebResourceRequest> request;
+            LPWSTR s = nullptr;
+            if (SUCCEEDED(args->get_Request(&request))) request->get_Uri(&s);
+            std::wstring uri = Take(s);
+            auto found = views_.find(id);
+            const ServedFolder* folder =
+                found == views_.end() ? nullptr : found->second->folder.get();
+            if (folder && folder->Serves(uri)) {
+              folder->Answer(environment_.Get(), args);
+            } else {
+              Refuse(environment_.Get(), args);
+            }
+            return S_OK;
+          })
+          .Get(),
+      &token));
+  require(web->add_PermissionRequested(
       Callback<ICoreWebView2PermissionRequestedEventHandler>(
           [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) {
             args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
             return S_OK;
           })
           .Get(),
-      &token);
-  ComPtr<ICoreWebView2_4> web4;
-  if (SUCCEEDED(web->QueryInterface(IID_PPV_ARGS(&web4)))) {
-    web4->add_DownloadStarting(
-        Callback<ICoreWebView2DownloadStartingEventHandler>(
-            [](ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs* args) {
-              args->put_Cancel(TRUE);
-              return S_OK;
-            })
-            .Get(),
-        &token);
+      &token));
+  require(web->add_DownloadStarting(
+      Callback<ICoreWebView2DownloadStartingEventHandler>(
+          [](ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs* args) {
+            args->put_Cancel(TRUE);
+            return S_OK;
+          })
+          .Get(),
+      &token));
+  return watched;
+}
+
+// Serves |folder| in |view| in place of the folder it served: one folder a
+// view, or a page under the new one could still frame the old one's files.
+// An old host's filter stays, so a request for it is refused here rather
+// than sent out.
+bool WebViews::Serve(View& view, std::unique_ptr<ServedFolder> folder) {
+  std::wstring filter = folder->Filter();
+  if (!view.filtered.count(filter)) {
+    // Every request for the host: a frame's, a worker's, any kind's.
+    HRESULT hr = view.web->AddWebResourceRequestedFilterWithRequestSourceKinds(
+        filter.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+        COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
+    if (FAILED(hr)) return false;
+    view.filtered.insert(filter);
   }
+  view.folder = std::move(folder);
+  return true;
 }
 
 void WebViews::Tell(const std::string& method, EncodableMap args) {

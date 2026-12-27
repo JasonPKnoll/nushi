@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -25,6 +26,18 @@ final Object _skip = !Platform.isWindows
     ? 'needs NUSHI_DATA, a throwaway data folder'
     : false;
 
+/// A 1×1 PNG.
+const _dot =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+    'WjR9awAAAABJRU5ErkJggg==';
+
+/// A script that reads [path] by a synchronous XHR: its status, or the
+/// error's name.
+String _xhr(String path) =>
+    '(() => { try { const x = new XMLHttpRequest(); '
+    "x.open('GET', '$path', false); x.send(); return x.status; } "
+    'catch (e) { return e.name; } })()';
+
 /// Waits on the real clock, 20 s at most, until [done] answers non-null.
 Future<T> _until<T>(String what, FutureOr<T?> Function() done) async {
   final end = DateTime.now().add(const Duration(seconds: 20));
@@ -40,20 +53,44 @@ void main() {
   native = windowsNative();
 
   testWidgets(
-    "a page shows at its widget's place, reads its root, and stays put "
-    'when a script leaves',
+    "a page shows at its widget's place, loads its folder's files but "
+    'reads none, keeps no cookies, and stays put when a script leaves',
     (tester) async {
-      final root = Directory.systemTemp.createTempSync('nushi-page-').path;
-      addTearDown(() => Directory(root).deleteSync(recursive: true));
-      File('$root\\inside.txt').writeAsStringSync('from the root');
+      final base = Directory.systemTemp.createTempSync('nushi-page-').path;
+      addTearDown(() => Directory(base).deleteSync(recursive: true));
+      final root = '$base\\root';
+      File('$base\\outside.png').writeAsBytesSync(base64Decode(_dot));
+      File('$root\\inside.txt')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('from the root');
+      File('$root\\style.css').writeAsStringSync('p { color: rgb(1, 2, 3) }');
+      File('$root\\dot.png').writeAsBytesSync(base64Decode(_dot));
+      File('$root\\cors.css').writeAsStringSync('b { color: rgb(4, 5, 6) }');
+      File('$root\\run.mjs')
+          .writeAsStringSync("document.body.dataset.module = 'ran';");
+      File('$root\\frame.png').writeAsBytesSync(base64Decode(_dot));
+      File('$root\\frame.html').writeAsStringSync(
+        '<img src="frame.png"><script>onload = () => '
+        'parent.postMessage(document.images[0].naturalWidth, "*")</script>',
+      );
       final page = '$root\\docs\\page one.html';
       File(page)
         ..createSync(recursive: true)
         ..writeAsStringSync(
-          '<!doctype html><title>ok</title><p>A page</p>'
+          '<!doctype html><title>ok</title> '
+          '<link rel="stylesheet" href="../style.css"><p>A page</p> '
+          '<img id="dot" src="../dot.png"> '
+          // An opaque frame needs its own requests filtered too.
+          '<script>onmessage = e => window.frameWidth = e.data</script> '
+          '<iframe src="../frame.html"></iframe> '
+          // CORS requests, which its opaque origin makes cross-origin.
+          '<link rel="stylesheet" crossorigin href="../cors.css"><b>B</b> '
+          '<script type="module" src="../run.mjs"></script> '
+          // Out of the folder, its separator escaped.
+          '<img id="out" src="../..%2foutside.png">'
           // It tries to leave on its own, with no click.
           " <script>setTimeout(() => location.href = 'https://example.com/', "
-          '8000)</script>',
+          '12000)</script>',
         );
       final host = WindowsPage();
       addTearDown(host.dispose);
@@ -84,18 +121,60 @@ void main() {
         final w = await host.web.script('window.innerWidth');
         return w == 400 ? true : null;
       });
-      expect(
-        await host.web.script(
-          '(() => { const x = new XMLHttpRequest(); '
-          "x.open('GET', '/inside.txt', false); x.send(); "
-          'return x.responseText; })()',
-        ),
-        'from the root',
-      );
+      // Its style and its picture load; the picture outside doesn't.
+      await _until('its style', () async {
+        final color = await host.web.script(
+          "getComputedStyle(document.querySelector('p')).color",
+        );
+        return color == 'rgb(1, 2, 3)' ? true : null;
+      });
+      Future<int> width(String id) => _until('the picture $id', () async {
+        final w = await host.web.script(
+          "(() => { const i = document.getElementById('$id'); "
+          'return i.complete ? i.naturalWidth : null; })()',
+        );
+        return w is int ? w : null;
+      });
+      expect(await width('dot'), 1);
+      expect(await width('out'), 0);
+      await _until('a picture in a sandboxed frame', () async {
+        final w = await host.web.script('window.frameWidth');
+        return w == 1 ? true : null;
+      });
+      await _until('its CORS style', () async {
+        final color = await host.web.script(
+          "getComputedStyle(document.querySelector('b')).color",
+        );
+        return color == 'rgb(4, 5, 6)' ? true : null;
+      });
+      await _until('its module', () async {
+        final ran = await host.web.script('document.body.dataset.module');
+        return ran == 'ran' ? true : null;
+      });
+      // Its origin is opaque: no cookies, no storage.
+      expect(await host.web.script('self.origin'), 'null');
+      for (final what in ['document.cookie', 'localStorage.length']) {
+        expect(
+          await host.web.script(
+            '(() => { try { $what; return "read"; } '
+            'catch (e) { return e.name; } })()',
+          ),
+          'SecurityError',
+          reason: what,
+        );
+      }
+      // Its script reads no file of the folder, of a type served or not.
+      for (final path in [
+        '/inside.txt',
+        '/style.css',
+        '/docs/page%20one.html',
+      ]) {
+        expect(await host.web.script(_xhr(path)), isNot(200), reason: path);
+      }
       final at = await host.web.script('location.href');
       expect('$at', endsWith('/docs/page%20one.html'));
       // Past ExecuteScript's own user activation (5 s) and the page's leave.
-      await Future<void>.delayed(const Duration(seconds: 10));
+      await Future<void>.delayed(const Duration(seconds: 15));
       expect(await host.web.script('location.href'), at);
       expect(left, isEmpty, reason: "the page's own script is no click");
     },
