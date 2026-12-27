@@ -12,21 +12,23 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "browser_tab.h"
+#include "web_files.h"
+#include "web_presses.h"
 
 // The app's web views on Windows (ADR 0134): WebView2 controllers, each a
 // child window of the Flutter view placed over the widget that shows it
-// (`web_views_windows.dart` sends where), driven over the `nushi/webview`
-// channel. Each shows one page and stays on it: a navigation of its main
-// frame anywhere else is cancelled, and one the user started (a click on a
-// link, a new window) is sent back to the app, which opens it in the
-// default browser. They're in-private (nothing a page stores is kept), get
-// no web messages or host objects (nothing from a page reaches the app),
-// download nothing and are refused every permission. A browser tab's is
-// made for one (`browser_tab.h`), and goes where its rules let it.
+// (`web_view_windows.dart` sends where), driven over the `nushi/webview`
+// channel. A preview stays on one page. The app sends links the user
+// clicks to the default browser, one per press (web_presses.h). Previews
+// use an in-private profile and give documents opaque origins (web_files.h).
+// Browser tabs (browser_tab.h) use a separate persistent profile and follow
+// their own navigation rules. Neither kind accepts downloads, grants
+// permissions or exposes host objects or web messages.
 class WebViews {
  public:
   // Answers `nushi/webview` on |messenger|; the views are |parent|'s
@@ -44,12 +46,17 @@ class WebViews {
 
   // One web view: its controller once made, the one page its main frame
   // may show (scheme, host and path: a query or an anchor of it stays
-  // too), and the host its folder is served as, if any.
+  // too), the folder it serves, if any, the request filters of every
+  // host it has served, where it is in the parent (client pixels), and
+  // whether it's a preview's (presses are watched while one is open).
   struct View {
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
-    Microsoft::WRL::ComPtr<ICoreWebView2> web;
+    Microsoft::WRL::ComPtr<ICoreWebView2_22> web;
     std::wstring page;
-    std::wstring host;
+    std::unique_ptr<ServedFolder> folder;
+    std::set<std::wstring> filtered;
+    RECT bounds{};
+    bool preview = false;
     bool closed = false;
     std::shared_ptr<BrowserTab> tab;  // a browser tab's, once made
   };
@@ -59,8 +66,10 @@ class WebViews {
   void Make(int64_t id, const std::wstring& folder, int64_t background,
             bool tab, Result result);
   void WithEnvironment(const std::wstring& folder, Ready ready);
-  void Watch(int64_t id, ICoreWebView2* web);
+  bool Watch(int64_t id, ICoreWebView2_22* web);
+  bool Serve(View& view, std::unique_ptr<ServedFolder> folder);
   bool Allowed(int64_t id, const std::wstring& url) const;
+  bool Pressed(int64_t id);
   void Tell(const std::string& method, flutter::EncodableMap args);
 
   HWND parent_;
@@ -70,6 +79,7 @@ class WebViews {
   bool environment_asked_ = false;
   std::vector<Ready> waiting_;
   std::map<int64_t, std::shared_ptr<View>> views_;
+  Presses presses_;
   // False once this is gone: WebView2's callbacks hold it, not |this|, as
   // the environment can finish being made after the window has closed.
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

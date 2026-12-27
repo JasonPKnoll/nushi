@@ -17,7 +17,8 @@ import 'package:nushi/theme/theme.dart';
 /// The phone's box, inside its card: the + and what sends or stops at the
 /// ends of the text, each a finger's target by its last line. At the end
 /// is Send, faint till there is something to send, or Stop while a turn
-/// runs. Something written meanwhile has its two ways to go in words,
+/// runs. With Stop and send available, Stop moves into the + menu.
+/// Something written meanwhile has its two ways to go in words,
 /// under the text or, where the box is wide (a phone on its side, its
 /// keyboard up), beside it: Queue ("Send instead" where it takes the
 /// agent's question back), and Stop and send, which ends the turn. The
@@ -32,6 +33,7 @@ class PhoneBox extends StatefulWidget {
     required this.plus,
     required this.field,
     required this.written,
+    required this.stopInMenu,
     required this.width,
     required this.pop,
     required this.needsModel,
@@ -55,6 +57,9 @@ class PhoneBox extends StatefulWidget {
 
   /// Whether there is something to send.
   final bool written;
+
+  /// Stop is still available without sending the draft.
+  final bool stopInMenu;
 
   /// The box's width.
   final double width;
@@ -144,10 +149,11 @@ class _PhoneBoxState extends State<PhoneBox> {
       folded: widget.folded != null,
     );
     final beside = scaler != null;
+    final stops = chat.canStop && !widget.stopInMenu;
     final sends = !chat.busy && (written || !chat.canStop);
     // Where the buttons are: the last line goes up as the words come under
     // it, and down again onto their place as they go.
-    final what = '$beside $ways ${chat.canStop} $sends';
+    final what = '$beside $ways $stops $sends';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -206,7 +212,7 @@ class _PhoneBoxState extends State<PhoneBox> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (chat.canStop)
+                  if (stops)
                     Enter.pop(
                       key: const ValueKey('stop'),
                       play: pop,

@@ -275,6 +275,8 @@ Pull request cleanup can remove uncommitted work and ignored files. The daemon r
 
 ### Moving a chat
 
+The folder and worktree pickers treat a chat with earlier pages still to load as an existing conversation. This keeps the move confirmation in place even if the latest page contains only agent activity.
+
 - **Writes:** Only the Go agent's fork writes the new session to [Claude's projects folder](running-agents.md#claudes-transcripts). The move leaves the repository unchanged.
 - **Reads:** Nushi compares the destination branch with its push remote's last fetched ref without network access.
 - **Limits:** For chats with messages, Nushi marks the branch as pushed in the chat record so it can find the pull request. This requires a remote copy and excludes the remote's default branch.

@@ -238,33 +238,62 @@ On 2026-12-27, a probe app built from the runner's files ran WebView2 159 with `
 
 ### Pages on Windows: the folder served as a site
 
-Windows gives previews an HTTPS origin. A script can read and send any file under the served folder, including `.env` or `.git/config` through `fetch`.
+Windows gives previews an HTTPS origin. WebView2's folder mapping would hand a page's script any file under the folder, such as `.env` or `.git/config` through `fetch`, so the runner serves the folder itself.
 
 - **Reads:** The root is the chat folder or, for an external file the chat wrote, that file's folder. Other external pages open in the default browser.
 - **Sends:** Scripts have network access as on the Mac, where previews use `file:`.
 - **Limits:** Each folder maps to `https://p<hash>.nushi.example/` using the first 64 bits of its SHA-256. The reserved `.example` host requires no network connection.
-  - Changing folders removes the previous mapping. Files outside the active root remain inaccessible through the mapping.
-- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+  - `web_files.cpp` answers every request for the host in `WebResourceRequested`, frames' and workers' too. None reaches the network. A host the view served before gets a 404.
+  - Each listed type goes only to its kind of request: pages and PDFs to documents, then styles, scripts, pictures, media, fonts and `vtt` tracks. Fetch, XHR and other kinds get a 403.
+  - JSON, text, WebAssembly and unlisted types are never served. Nor is a name that is `..` or holds `:`, a separator or a wildcard.
+  - After following links, the file must remain under the resolved root, matching its path exactly. Case-sensitive directories can contain separate folders named `Site` and `site`.
+  - The file must be regular and retain its own name's type. A link or a short `~1` name can't change its type.
+  - Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+- **Not covered:** Scripts of the folder run in the page, which sees what they define, as on the Mac.
+- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), `web_files.cpp`.
+
+### Pages on Windows: no cookies
+
+A preview's documents get an opaque origin. A page then keeps no cookies or storage and can't read the folder's other pages through a frame.
+
+- **Limits:** Each preview document carries `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups allow-modals allow-top-navigation-by-user-activation`, without `allow-same-origin`. Its frames, remote ones too, inherit the sandbox.
+  - `document.cookie`, `localStorage`, IndexedDB, workers and service workers throw. Nothing the runner serves sets a cookie.
+  - Every remote request is third party to the opaque page. The InPrivate profile neither sends nor stores unpartitioned third-party cookies.
+  - Module scripts, fonts and styles carry `Access-Control-Allow-Origin: *`, as the opaque page needs CORS for them. Fetch and XHR stay refused. Pictures and media carry none, so a script can't read them through a canvas.
+  - In a 2026-12-27 probe, a cookie put in the jar and the cookies a remote picture, script and frame set never reached the remote server.
+- **Not covered:** A remote site's partitioned (CHIPS) cookie comes back to it within the same document. A reload or another preview starts without it. The Mac's rule blocks even those.
+  - The diagram views keep an HTTPS origin for Nushi's own page, which sets no cookies.
+  - A remote frame's origin is opaque too, so the runner can't tell it from the page. It can load the folder's served files and, through CORS, read its modules' exports and its styles' rules. On the Mac a remote frame can't load `file:` at all.
+  - Other markup that asks for CORS fails: `crossorigin` pictures and media, subtitle tracks and SVG `<use>` of another file.
+- **See:** [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), [WebView2 facts](../facts/webview2.md), `web_files.cpp`.
 
 ### Pages on Windows: WebView2 and its profile
 
 The Windows runner uses WebView2, the Edge runtime, for file previews, Mermaid diagrams in files and transcripts, and browser tabs (whose profile is [their own](#browser-tabs-on-windows-logins-stored-site-data-and-save-screenshot)).
 
 - **Writes:** The `pages` profile uses `%LOCALAPPDATA%\Nushi.WebView2` beside Nushi's data folder. Chromium adds cache permissions that the daemon rejects inside its own folder.
-- **Limits:** Views use InPrivate mode without browser sign-ins. Site data expires when the last view closes. Without `ICoreWebView2Environment10`, Nushi uses the default browser.
-  - Diagram views load only the bundled `mermaid.html` and pinned `mermaid.min.js` through the asset mapping.
+- **Limits:** Previews and diagrams use InPrivate mode without browser sign-ins. Their site data expires when the last such view closes. Without `ICoreWebView2Environment10`, Nushi uses the default browser.
+  - Previews and diagrams require `ICoreWebView2_22`. If WebView2 cannot register every handler and filter every frame for a preview, Nushi offers to open the file in the default browser.
+  - Diagram views load only the bundled `mermaid.html` and pinned `mermaid.min.js`, served from the assets folder as previews' folders are.
   - The build downloads a pinned WebView2 SDK from NuGet and checks SHA-256 before use.
-- **Not covered:** Unlike Mac previews, all previews and diagrams share cookies in the `pages` profile while any view remains open. InPrivate prevents disk persistence only.
+- **Not covered:** InPrivate prevents disk persistence only. While any view remains open, the `pages` profile keeps what the diagram views store. Previews keep no cookies, as [above](#pages-on-windows-no-cookies).
 - **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
 
 ### Pages on Windows: leaving the page
 
-- **Limits:** The main frame stays on its file. Nushi cancels other navigations and opens HTTP and HTTPS in the default browser only when WebView2 reports `IsUserInitiated`.
-  - User actions include clicks and scripts within the browser's brief activation period. Scripts outside that period cannot open pages.
+The main frame stays on its file. As on the Mac, only one navigation or window per pointer press can leave the preview.
+
+- **Reads:** While a preview is open, a low-level mouse hook (`WH_MOUSE_LL`) on a thread of its own sees every mouse event on the desktop. `web_presses.cpp` keeps only the latest button press: its time, point and window's process.
+- **Limits:** Nushi cancels other navigations. It opens one in the default browser only when WebView2 reports `IsUserInitiated` and an untaken press is there.
+  - A press counts for 1 second, counted again from its release. Presses `SendInput` made count, as remote-control and assistive tools make them, unless a process of lower integrity made them.
+  - The press must hit the view's own windows inside its bounds, or a window of WebView2's browser process outside the app, such as its context menu.
+  - Leaving takes the press, so one click opens one tab. A later press anywhere replaces it. If Windows refuses the hook, nothing leaves.
   - Local paths and `file:` destinations must stay inside the folder. Nushi rejects hosts and UNC paths because SMB could send your NTLM credentials. Mail links use the mail app.
   - Nushi cancels downloads and denies all permissions, including camera, microphone, location and notifications. Web messages and host objects cannot reach the app.
-- **Not covered:** A single click can authorize several tabs during the activation period. Mac previews permit only one navigation per press.
-- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+- **Not covered:** Keys never count, so Enter on a focused link doesn't leave. The Mac counts Return, Enter and Space.
+  - A program of yours that sends input can make a press count. It could open the browser itself anyway.
+  - Windows removes a hook that's late without notice. The thread runs at time-critical priority, but if it happens, the next click opens nothing and sets the hook again.
+- **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), `web_presses.cpp`.
 
 ### Page previews on the phone
 
