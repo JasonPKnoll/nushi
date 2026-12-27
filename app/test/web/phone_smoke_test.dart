@@ -13,10 +13,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/attached_files.dart';
 import 'package:nushi/composer/browser_field_web.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
+import 'package:nushi/motion/motion.dart';
 import 'package:nushi/native/conventions.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
@@ -115,7 +117,10 @@ void main() {
     final box = find.byType(BrowserField);
     final field = tester.widget<BrowserField>(box);
     final area = web.HTMLTextAreaElement();
-    tester.state<BrowserFieldState>(box).attach(area);
+    web.document.body!.append(area);
+    void removeArea() => area.remove();
+    addTearDown(removeArea);
+    final editor = tester.state<BrowserFieldState>(box)..attach(area);
     field.focus.requestFocus();
     await tester.pump();
     expect(field.focus.hasFocus, isTrue);
@@ -133,6 +138,33 @@ void main() {
     expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
     expect(field.text.text, '/copy ');
     expect(fake.calls.whereType<SendPromptRequest>(), isEmpty);
+
+    // A selection spanning two lines stays in the same browser field
+    // when the keyboard and attachment cards move the box.
+    area
+      ..value = 'Water the fern\nthen check the soil\nin the morning.'
+      ..dispatchEvent(web.Event('input'))
+      ..setSelectionRange(10, 25, 'backward');
+    web.document.dispatchEvent(web.Event('selectionchange'));
+    final draft = phone.daemon!.chats['c']!.draft;
+    draft.files.value = const [
+      AttachedFile(name: 'fern.png', size: 2100),
+      AttachedFile(name: 'soil.png', size: 3400),
+    ];
+    for (final inset in [336.0, 0.0]) {
+      platform.keyboard.value = inset;
+      await tester.pump();
+      await tester.pump(Motion.standard);
+      expect(tester.state(box), same(editor));
+      expect(web.document.activeElement, area);
+      expect((area.selectionStart, area.selectionEnd), (10, 25));
+      expect(area.selectionDirection, 'backward');
+      expect(
+        draft.text.selection,
+        const TextSelection(baseOffset: 25, extentOffset: 10),
+      );
+    }
+    draft.files.value = const [];
     field.text.clear();
     await tester.runAsync(phone.drafts.flush);
     await tester.runAsync(phone.close);

@@ -52,6 +52,7 @@ The message box uses your browser’s text selection and spelling controls. It s
 Press Return to start a new line. Tap **Send** to send your message. While the agent works, what you write can wait its turn (**Queue**) or interrupt it (**Stop and send**). Tap a queued message to edit it, **Send now** to interrupt with it or × to remove it.
 
 - Tap **+ › Paste** to insert copied text at the cursor, replace a selection or attach a screenshot. Your browser may ask you to confirm. You can also touch and hold the message box for the phone’s own Paste menu.
+- Before the first message, dismiss the keyboard to see the folder and worktree choices below the box.
 - While the keyboard is open, tap **+** to change the model, access or other agent options. They also move there when space is tight.
 - Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
