@@ -68,6 +68,11 @@ void main() {
       File('$root\\cors.css').writeAsStringSync('b { color: rgb(4, 5, 6) }');
       File('$root\\run.mjs')
           .writeAsStringSync("document.body.dataset.module = 'ran';");
+      File('$root\\frame.png').writeAsBytesSync(base64Decode(_dot));
+      File('$root\\frame.html').writeAsStringSync(
+        '<img src="frame.png"><script>onload = () => '
+        'parent.postMessage(document.images[0].naturalWidth, "*")</script>',
+      );
       final page = '$root\\docs\\page one.html';
       File(page)
         ..createSync(recursive: true)
@@ -75,6 +80,9 @@ void main() {
           '<!doctype html><title>ok</title> '
           '<link rel="stylesheet" href="../style.css"><p>A page</p> '
           '<img id="dot" src="../dot.png"> '
+          // An opaque frame needs its own requests filtered too.
+          '<script>onmessage = e => window.frameWidth = e.data</script> '
+          '<iframe src="../frame.html"></iframe> '
           // CORS requests, which its opaque origin makes cross-origin.
           '<link rel="stylesheet" crossorigin href="../cors.css"><b>B</b> '
           '<script type="module" src="../run.mjs"></script> '
@@ -129,6 +137,10 @@ void main() {
       });
       expect(await width('dot'), 1);
       expect(await width('out'), 0);
+      await _until('a picture in a sandboxed frame', () async {
+        final w = await host.web.script('window.frameWidth');
+        return w == 1 ? true : null;
+      });
       await _until('its CORS style', () async {
         final color = await host.web.script(
           "getComputedStyle(document.querySelector('b')).color",

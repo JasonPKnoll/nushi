@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:nushi/daemon/daemon.dart' show dataDir;
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/theme/tokens.dart';
@@ -20,13 +21,17 @@ import 'package:nushi/web/web_view_windows.dart';
 /// or storage; in-private, so it keeps nothing and carries no browser's
 /// sign-ins. Its main frame shows the file alone (a reload, an
 /// anchor, a query); a link the user clicks elsewhere opens in the default
-/// browser, a file under the root as itself. Without the WebView2 runtime,
-/// and for a page that may read no folder, it's the placeholder that opens
-/// the page in the browser ([OutsidePage]).
+/// browser, a file under the root as itself. When WebView2 can't filter
+/// every frame, or a page may read no folder, the placeholder offers to
+/// open the page in the browser ([OutsidePage]).
 class WindowsPage implements PageHost {
   new() {
     _web.onLeave = _leave;
-    unawaited(_web.ready.then((made) => _made.value = made));
+    unawaited(
+      _web.ready.then((made) {
+        if (!_gone) _made.value = made;
+      }),
+    );
   }
 
   /// Its web view (a test reads the page through it).
@@ -39,6 +44,7 @@ class WindowsPage implements PageHost {
   );
   final _made = ValueNotifier<bool?>(null);
   final _outside = OutsidePage();
+  bool _gone = false; // the web view closed or failed to map the folder
   String _root = '';
   String _path = '';
 
@@ -54,14 +60,26 @@ class WindowsPage implements PageHost {
   @override
   Future<void> load(String path, String root) async {
     unawaited(_outside.load(path, root));
-    if (!await _web.ready) return;
+    if (!await _web.ready || _gone) return;
     // A page that may read nothing beside it: only a folder can be served,
     // so the browser opens it.
     _made.value = root != path;
     if (root == path) return;
     final served = servedRoot(path, root);
     final host = pageHost(served);
-    if (served != _root) await _web.map(host, served, page: true);
+    if (served != _root) {
+      try {
+        await _web.map(host, served, page: true);
+      } on PlatformException {
+        // The folder or its request filter couldn't be installed. Load
+        // nothing in this view, even if a file change asks for a reload.
+        if (_gone) return;
+        _gone = true;
+        _web.close();
+        _made.value = false;
+        return;
+      }
+    }
     _root = served;
     _path = path;
     await _web.load('${pageUrl(path, served, host)}');
@@ -87,6 +105,7 @@ class WindowsPage implements PageHost {
 
   @override
   void dispose() {
+    _gone = true;
     _web.close();
     _outside.dispose();
     _made.dispose();

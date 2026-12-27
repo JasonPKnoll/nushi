@@ -2,12 +2,41 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/markdown/mermaid_windows.dart';
 import 'package:nushi/web/diagram_page_windows.dart';
+import 'package:nushi/web/outside_page.dart';
 import 'package:nushi/web/web_page_windows.dart';
 import 'package:nushi/web/web_view_windows.dart';
 
+import 'harness.dart';
+
 void main() {
+  for (final failure in ['make', 'map']) {
+    testWidgets('a failed $failure offers the browser without loading', (
+      tester,
+    ) async {
+      const channel = MethodChannel('nushi/webview');
+      final calls = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          if (call.method == failure) throw PlatformException(code: failure);
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final page = WindowsPage();
+      addTearDown(page.dispose);
+      await page.load(r'C:\Work\site\page.html', r'C:\Work\site');
+      await page.reload();
+      await tester.pumpWidget(themed(Builder(builder: page.view)));
+      await tester.pump();
+      expect(find.byType(OutsideView), findsOneWidget);
+      expect(calls, failure == 'make' ? ['make'] : ['make', 'map', 'close']);
+    });
+  }
+
   testWidgets("a preview's folder is served as a page's, its documents "
       "sandboxed, and the diagrams' as the app's own", (tester) async {
     const channel = MethodChannel('nushi/webview');

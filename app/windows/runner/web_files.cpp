@@ -7,6 +7,7 @@
 #include <cwctype>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -155,6 +156,18 @@ std::wstring FinalPath(HANDLE handle) {
   return out;
 }
 
+// Both paths are the normalized names returned by the file system. A
+// case-sensitive directory can contain distinct siblings Site and site,
+// so a link into the latter must fail even when the file type matches.
+constexpr bool Inside(std::wstring_view root, std::wstring_view path) {
+  return !root.empty() && path.size() > root.size() + 1 &&
+         path[root.size()] == L'\\' && path.substr(0, root.size()) == root;
+}
+
+static_assert(Inside(L"C:\\Site", L"C:\\Site\\file.png"));
+static_assert(!Inside(L"C:\\Site", L"C:\\site\\file.png"));
+static_assert(!Inside(L"C:\\Site", L"C:\\Sites\\file.png"));
+
 // The bytes [start, start + length) of a file of |size| a request's Range
 // header asks for: one range of bytes, or all of them for none. Nothing
 // for a range past the end, or one that's malformed or several.
@@ -293,11 +306,7 @@ void ServedFolder::Answer(
   if (GetFileType(file) != FILE_TYPE_DISK ||
       !GetFileInformationByHandle(file, &info) ||
       (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-      !GetFileSizeEx(file, &size) || final_path.size() <= root_.size() + 1 ||
-      final_path[root_.size()] != L'\\' ||
-      CompareStringOrdinal(final_path.c_str(), static_cast<int>(root_.size()),
-                           root_.c_str(), static_cast<int>(root_.size()),
-                           TRUE) != CSTR_EQUAL ||
+      !GetFileSizeEx(file, &size) || !Inside(root_, final_path) ||
       TypeOf(final_path.substr(final_path.rfind(L'\\') + 1)) != type) {
     CloseHandle(file);
     return Refuse(env, args);

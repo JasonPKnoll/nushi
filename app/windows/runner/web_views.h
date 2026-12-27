@@ -52,7 +52,7 @@ class WebViews {
   // whether it's a preview's (presses are watched while one is open).
   struct View {
     Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller;
-    Microsoft::WRL::ComPtr<ICoreWebView2> web;
+    Microsoft::WRL::ComPtr<ICoreWebView2_22> web;
     std::wstring page;
     std::unique_ptr<ServedFolder> folder;
     std::set<std::wstring> filtered;
@@ -66,7 +66,7 @@ class WebViews {
   void Make(int64_t id, const std::wstring& folder, int64_t background,
             Result result);
   void WithEnvironment(const std::wstring& folder, Ready ready);
-  void Watch(int64_t id, ICoreWebView2* web);
+  bool Watch(int64_t id, ICoreWebView2_22* web);
   bool Serve(View& view, std::unique_ptr<ServedFolder> folder);
   bool Allowed(int64_t id, const std::wstring& url) const;
   bool Pressed(int64_t id);

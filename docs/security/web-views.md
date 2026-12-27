@@ -191,7 +191,8 @@ Windows gives previews an HTTPS origin. WebView2's folder mapping would hand a p
   - `web_files.cpp` answers every request for the host in `WebResourceRequested`, frames' and workers' too. None reaches the network. A host the view served before gets a 404.
   - Each listed type goes only to its kind of request: pages and PDFs to documents, then styles, scripts, pictures, media, fonts and `vtt` tracks. Fetch, XHR and other kinds get a 403.
   - JSON, text, WebAssembly and unlisted types are never served. Nor is a name that is `..` or holds `:`, a separator or a wildcard.
-  - The file must be regular and, after links, inside the root's final path with its own name's type. A link or a short `~1` name can't change its type.
+  - After following links, the file must remain under the resolved root, matching its path exactly. Case-sensitive directories can contain separate folders named `Site` and `site`.
+  - The file must be regular and retain its own name's type. A link or a short `~1` name can't change its type.
   - Responses carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 - **Not covered:** Scripts of the folder run in the page, which sees what they define, as on the Mac.
 - **See:** [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0179](../adr/0179-windows-previews-limits-as-on-the-mac.md), `web_files.cpp`.
@@ -217,6 +218,7 @@ The Windows runner uses WebView2, the Edge runtime, for file previews and Mermai
 
 - **Writes:** The `pages` profile uses `%LOCALAPPDATA%\Nushi.WebView2` beside Nushi's data folder. Chromium adds cache permissions that the daemon rejects inside its own folder.
 - **Limits:** Views use InPrivate mode without browser sign-ins. Site data expires when the last view closes. Without `ICoreWebView2Environment10`, Nushi uses the default browser.
+  - Previews require `ICoreWebView2_22`. If WebView2 cannot register every handler and filter every frame, Nushi offers to open the file in the default browser.
   - Diagram views load only the bundled `mermaid.html` and pinned `mermaid.min.js`, served from the assets folder as previews' folders are.
   - The build downloads a pinned WebView2 SDK from NuGet and checks SHA-256 before use.
 - **Not covered:** InPrivate prevents disk persistence only. While any view remains open, the `pages` profile keeps what the diagram views store. Previews keep no cookies, as [above](#pages-on-windows-no-cookies).
