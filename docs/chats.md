@@ -289,6 +289,10 @@ An agent may retry its own model request. Deshi shows a countdown and replaces p
 
 ## Writing a message
 
+On the phone, press Return to start a new line. Tap **Send** to send the message. During a turn, tap **Queue** or **Stop and send**.
+
+On desktop, choose how Enter works in **Settings › General** ([ADR 0147](adr/0147-enter-starts-a-new-line.md)).
+
 | Action | Default | **Enter starts a new line** on |
 | --- | --- | --- |
 | Send while idle | ⏎ or ⌘⏎ | ⌘⏎ |
@@ -296,7 +300,7 @@ An agent may retry its own model request. Deshi shows a countdown and replaces p
 | Stop and send immediately | ⌘⏎ | ⇧⌘⏎ |
 | Insert a line | ⇧⏎, ⌥⏎ or ⌃⏎ | Also ⏎ |
 
-Change this in **Settings › General** ([ADR 0147](adr/0147-enter-starts-a-new-line.md)). The same line keys work in replies, review comments and subagent boxes. An open completion menu takes Enter first. Return on the phone always sends.
+The same desktop shortcuts work in replies, review comments and subagent boxes. An open completion menu takes Enter first.
 
 **Queue** can deliver a message during the current turn if the agent accepts it. Otherwise it waits. Use **Stop and send** when the new instruction should interrupt the current turn.
 

@@ -212,24 +212,41 @@ void main() {
     await endPhone(tester, phone);
   });
 
-  testWidgets('Return queues at work, and with ⇧ starts a line', (
-    tester,
-  ) async {
-    final (phone, fake) = await openFern(tester);
-    await tester.tap(boxField);
-    await write(tester, 'Go on');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.pumpAndSettle();
-    expect(asked(fake).sent, isEmpty);
-    expect(tester.widget<TextField>(boxField).controller!.text, contains('\n'));
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    final sent = asked(fake).sent.single;
-    expect((sent.queue, sent.now), (true, false));
-    await endPhone(tester, phone);
-  });
+  for (final (label, button, busy) in [
+    ('Send', _send, false),
+    ('Queue', _queue, true),
+  ]) {
+    testWidgets('Return starts a line and waits for a tap on $label', (
+      tester,
+    ) async {
+      final (phone, fake) = await openFern(
+        tester,
+        c: busy ? fernChat() : fernChat(status: fernIdle()),
+      );
+      await write(tester, 'Go on');
+      expect(
+        tester.testTextInput.setClientArgs!['inputAction'],
+        'TextInputAction.newline',
+      );
+      final text = tester.widget<TextField>(boxField).controller!
+        ..selection = const TextSelection(baseOffset: 2, extentOffset: 3);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(text.text, 'Go\non');
+      expect(text.selection, const TextSelection.collapsed(offset: 3));
+      await press(tester, LogicalKeyboardKey.enter, cmd: true);
+      await press(tester, LogicalKeyboardKey.numpadEnter);
+      await settled(tester);
+      expect(text.text, 'Go\n\n\non');
+      expect(_typing(tester), isTrue);
+      expect(asked(fake).sent, isEmpty);
+      expect(asked(fake).stopped, isEmpty);
+
+      await _tap(tester, button);
+      final sent = asked(fake).sent.single;
+      expect((sent.text, sent.queue, sent.now), ('Go\n\n\non', busy, false));
+      await endPhone(tester, phone);
+    }, variant: onPhone);
+  }
 
   testWidgets('its edge says the keyboard is its own', (tester) async {
     final (phone, _) = await openFern(tester);

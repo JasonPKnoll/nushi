@@ -97,6 +97,13 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Not covered:** A phone can read the token through a terminal and make those calls locally, including pairing another device.
 - **See:** [ADR 0034](../adr/0034-noise-between-phone-and-daemon.md), `internal/api/api.go` (`macOnly`).
 
+### Sending a message from the phone
+
+Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.
+
+- **Sends:** The composer submits a draft with `SendPrompt` only when you press **Send**, **Queue**, **Send instead** or **Stop and send**.
+- **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`.
+
 ### Where a chat was read on the phone
 
 Opening a chat left scrolled up can read part of its history without a tap, to show the same line again.

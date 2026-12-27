@@ -68,8 +68,9 @@ const assistantPhoneHint = 'Ask, or set up a routine';
 /// box, only a new chat's folder. A box too narrow for that row
 /// ([Composer.pickersFrom]: a side chat's) is one row, the text between the
 /// + and what sends it, with the pickers under the box; so is a phone's,
-/// with what can be done with the text in words under it ([PhoneBox]). Enter
-/// sends (⌘⏎ stops and sends while a turn runs), Shift-Enter starts a line,
+/// with what can be done with the text in words under it ([PhoneBox]).
+/// On the phone Return starts a line and only the buttons send. On desktop
+/// Enter sends (⌘⏎ stops and sends while a turn runs), ⇧⏎ starts a line,
 /// or with "Enter starts a new line" on, Enter starts one and ⌘⏎ sends
 /// (⇧⌘⏎ stops and sends; [isSendKey]); a `!` first runs the rest as a
 /// command (command mode, `command_mode.dart`); `/` completes the
@@ -267,7 +268,8 @@ class _ComposerState extends State<Composer> {
     // An Esc that closes the choices isn't the first of two.
     if (_completions.onKey(e, shift: shift)) return KeyEventResult.handled;
     if (vimBoxEsc(widget.chat, e) case final r?) return r; // ADR 0157
-    if (esc && !TouchTargets.of(context)) {
+    final touch = TouchTargets.of(context);
+    if (esc && !touch) {
       // Never in the assistant's chat (ADR 0168): no seam back to an
       // earlier session, as Rewind is offered nowhere else for it.
       if (second && !widget.daemon.isAssistantChat(widget.chat.id)) {
@@ -280,15 +282,17 @@ class _ComposerState extends State<Composer> {
     if (codeBoxKey(e, _text, field: _editable) case final r?) {
       return r;
     }
-    final meta = cmdPressed();
-    final now = sendNowHeld();
-    final enter = enterKey(e, _text, () => unawaited(_send(now: now)));
+    final enter = enterKey(
+      e,
+      _text,
+      touch ? null : () => unawaited(_send(now: sendNowHeld())),
+    );
     if (enter == KeyEventResult.handled) return enter;
     if (attachKey.accepts(e, HardwareKeyboard.instance)) {
       unawaited(_attach());
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyV && meta && !kIsWeb) {
+    if (key == LogicalKeyboardKey.keyV && cmdPressed() && !kIsWeb) {
       // Text, if any, pastes as usual.
       unawaited(attached(context, pasteFiles(widget.chat)));
     }
