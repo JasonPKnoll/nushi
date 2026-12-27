@@ -103,6 +103,12 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 - **Writes:** Text replaces the selection or goes at the cursor. Pictures use the same attachment limits as picked files. Both stay in the draft until you send it.
 - **See:** `app/lib/phone/paste.dart`, `app/lib/phone/paste_web.dart`.
 
+### Checking spelling on the phone
+
+- **Reads:** The phone enables the browser’s spell checker in multiline fields that allow autocorrection, including the message box. The pairing link has autocorrection and spelling turned off.
+- **Limits:** The browser and keyboard control how they process the draft. Check their settings if you want to avoid online spelling services. Nushi makes no spelling request to the daemon or a dictionary service.
+- **See:** `app/lib/phone/keyboard_web.dart`, [ADR 0083](../adr/0083-spell-check-is-the-macs-own.md).
+
 ### Sending a message from the phone
 
 Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.

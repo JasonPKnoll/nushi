@@ -12,7 +12,9 @@ import 'package:web/web.dart' as web;
 void watchKeyboard(ValueNotifier<double> inset) {
   final vv = web.window.visualViewport;
   final app = web.document.querySelector('#app');
-  if (vv == null || app == null) return;
+  if (app == null) return;
+  watchSpelling(app);
+  if (vv == null) return;
   void update() {
     final w = web.window;
     // Not while pinch-zoomed: then the page moves on purpose.
@@ -35,4 +37,21 @@ void watchKeyboard(ValueNotifier<double> inset) {
     ..addEventListener('resize', listener)
     ..addEventListener('scroll', listener);
   update();
+}
+
+/// Flutter turns spelling off on the host. Restore it for multiline prose
+/// fields when Flutter creates their textarea. The pairing link disables
+/// autocorrection and must stay out of the browser's spell checker.
+void watchSpelling(web.Element app) {
+  app.addEventListener(
+    'focus',
+    ((web.Event e) {
+      final target = e.target;
+      if (target != null && target.isA<web.HTMLTextAreaElement>()) {
+        final field = target as web.HTMLTextAreaElement;
+        field.spellcheck = field.getAttribute('autocorrect') == 'on';
+      }
+    }).toJS,
+    true.toJS,
+  );
 }

@@ -49,6 +49,12 @@ class ComposerField extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final touch = TouchTargets.of(context);
+    // Flutter sends the browser the style's font size before text scaling.
+    // Apply it here once, so spelling marks and selections follow the same
+    // line breaks as the text we draw.
+    final size = touch
+        ? MediaQuery.textScalerOf(context).scale(PhoneBox.textSize)
+        : PhoneBox.textSize;
     final line = PhoneBox.textHeight(context);
     final around = PhoneBox.lineHeight(context) - line;
     return SpellField(
@@ -67,33 +73,36 @@ class ComposerField extends StatelessWidget {
               null => double.infinity,
             },
           ),
-          child: TextField(
-            controller: text,
-            focusNode: focus,
-            readOnly: locked,
-            inputFormatters: [
-              KeepFences(text),
-              FenceKeeper(isCommand: text.isCommand),
-              CloserTypedThrough(on: (t) => text.boxes.isNotEmpty),
-              LineAfterBox(text),
-            ],
-            onTap: menu.tapped,
-            contextMenuBuilder: menu.toolbar,
-            autofocus: !touch, // no keyboard popping up
-            minLines: 1,
-            maxLines: 10,
-            style: theme.ui(t.text, size: 14),
-            textAlignVertical: TextAlignVertical.center,
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: theme.ui(t.hintOn(t.raised), size: 14),
-              // The box is one row: a hint never makes it two, even hidden
-              // under what's typed (a long one ends in "…").
-              hintMaxLines: 1,
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 6,
-                vertical: touch ? around / 2 : pad,
+          child: _field(
+            touch,
+            TextField(
+              controller: text,
+              focusNode: focus,
+              readOnly: locked,
+              inputFormatters: [
+                KeepFences(text),
+                FenceKeeper(isCommand: text.isCommand),
+                CloserTypedThrough(on: (t) => text.boxes.isNotEmpty),
+                LineAfterBox(text),
+              ],
+              onTap: menu.tapped,
+              contextMenuBuilder: menu.toolbar,
+              autofocus: !touch, // no keyboard popping up
+              minLines: 1,
+              maxLines: 10,
+              style: theme.ui(t.text, size: size),
+              textAlignVertical: TextAlignVertical.center,
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: theme.ui(t.hintOn(t.raised), size: size),
+                // The box is one row: a hint never makes it two, even hidden
+                // under what's typed (a long one ends in "…").
+                hintMaxLines: 1,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: touch ? around / 2 : pad,
+                ),
               ),
             ),
           ),
@@ -101,4 +110,7 @@ class ComposerField extends StatelessWidget {
       ),
     );
   }
+
+  Widget _field(bool touch, TextField field) =>
+      touch ? MediaQuery.withNoTextScaling(child: field) : field;
 }
