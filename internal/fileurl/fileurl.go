@@ -30,7 +30,7 @@ func Of(path string) string {
 // Of turns back into the URL: on Windows the slash before a drive goes
 // and the slashes are backslashes (file:///C:/work/a.go is C:\work\a.go),
 // and a host is a share's server (file://srv/share/a.go is
-// \\srv\share\a.go), as Node's fileURLToPath reads them. Elsewhere a
+// \\srv\share\a.go), including a share on localhost. Elsewhere a
 // host is left out, as it always was. false: no file: URL, or one of no
 // path.
 func Path(uri string) (string, bool) {
@@ -43,10 +43,11 @@ func Path(uri string) (string, bool) {
 	}
 	p := u.Path
 	switch {
-	case u.Host != "" && u.Host != "localhost":
-		p = "//" + u.Host + p
-	case len(p) > 2 && p[0] == '/' && p[2] == ':':
+	case (u.Host == "" || strings.EqualFold(u.Host, "localhost")) &&
+		len(p) > 2 && p[0] == '/' && p[2] == ':':
 		p = p[1:]
+	case u.Host != "":
+		p = "//" + u.Host + p
 	}
 	return filepath.FromSlash(p), true
 }

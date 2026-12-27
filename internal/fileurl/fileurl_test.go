@@ -9,10 +9,11 @@ import (
 func paths() map[string]string {
 	if runtime.GOOS == "windows" {
 		return map[string]string{
-			`C:\work\a b.go`:       "file:///C:/work/a%20b.go",
-			`D:\`:                  "file:///D:/",
-			`\\srv\share\a b.go`:   "file://srv/share/a%20b.go",
-			`C:\work\#1\notes.txt`: "file:///C:/work/%231/notes.txt",
+			`C:\work\a b.go`:         "file:///C:/work/a%20b.go",
+			`\\localhost\share\a.go`: "file://localhost/share/a.go",
+			`D:\`:                    "file:///D:/",
+			`\\srv\share\a b.go`:     "file://srv/share/a%20b.go",
+			`C:\work\#1\notes.txt`:   "file:///C:/work/%231/notes.txt",
 		}
 	}
 	return map[string]string{
@@ -45,8 +46,10 @@ func TestPath(t *testing.T) {
 		}
 	}
 	if runtime.GOOS == "windows" {
-		if got, ok := Path("file://localhost/C:/work/a.go"); !ok || got != `C:\work\a.go` {
-			t.Errorf("localhost: %q, %v", got, ok)
+		for _, host := range []string{"localhost", "LOCALHOST"} {
+			if got, ok := Path("file://" + host + "/C:/work/a.go"); !ok || got != `C:\work\a.go` {
+				t.Errorf("%s: %q, %v", host, got, ok)
+			}
 		}
 	}
 }
