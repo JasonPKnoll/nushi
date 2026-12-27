@@ -20,14 +20,16 @@ using flutter::EncodableValue;
 // came never (a probe of WebView2 159, 2026-12-27).
 constexpr ULONGLONG kLeaving = 2000;
 
-// The value of a request's header |name|, or ''.
-std::wstring HeaderOf(ICoreWebView2HttpRequestHeaders* headers,
-                      const wchar_t* name) {
+// A missing header is empty. A failed read gives no value, so a request
+// with unreadable headers never gets the no-referrer exception.
+std::optional<std::wstring> HeaderOf(ICoreWebView2HttpRequestHeaders* headers,
+                                     const wchar_t* name) {
   BOOL has = FALSE;
+  if (FAILED(headers->Contains(name, &has))) return std::nullopt;
+  if (!has) return std::wstring();
   LPWSTR value = nullptr;
-  if (FAILED(headers->Contains(name, &has)) || !has ||
-      FAILED(headers->GetHeader(name, &value))) {
-    return std::wstring();
+  if (FAILED(headers->GetHeader(name, &value)) || value == nullptr) {
+    return std::nullopt;
   }
   return strings::Take(value);
 }
@@ -346,7 +348,7 @@ void BrowserTab::Requested(ICoreWebView2WebResourceRequestedEventArgs* args) {
   if (a && SUCCEEDED(args->get_ResourceContext(&context)) &&
       SUCCEEDED(args->QueryInterface(IID_PPV_ARGS(&args2))) &&
       SUCCEEDED(args2->get_RequestedSourceKind(&kind)) &&
-      SUCCEEDED(request->get_Headers(&headers))) {
+      SUCCEEDED(request->get_Headers(&headers)) && headers) {
     // The main frame's own load: its navigation's rule let it go.
     if (context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT &&
         Unanchored(url) == Unanchored(source_.flight())) {

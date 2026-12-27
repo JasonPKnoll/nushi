@@ -7,6 +7,7 @@
 
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 
 #include "browser_requests.h"
@@ -173,7 +174,7 @@ void Requests() {
   Check(browser::SenderOf(L"null", L"https://site.example/page") ==
             L"https://site.example/page",
         L"an opaque Origin names none");
-  Check(browser::SenderOf(L"", L"").empty(), L"no sender");
+  Check(browser::SenderOf(L"", L"") == L"", L"no sender");
   Check(browser::SameOrigin(L"http://localhost:8080/a",
                             L"http://localhost:8080/b"),
         L"one origin");
@@ -188,6 +189,13 @@ void Requests() {
   const std::wstring page = L"http://localhost:8080/app";
   const std::wstring own = L"http://localhost:8080/api";
   const std::wstring router = L"http://192.168.1.1/";
+  // Even on a local page, neither an unreadable Origin nor an unreadable
+  // Referer counts as both headers being absent.
+  for (const auto& sender : {browser::SenderOf(std::nullopt, page),
+                             browser::SenderOf(L"", std::nullopt)}) {
+    Check(!browser::LetsRequest({router, sender, false}, page, true, false, none),
+          L"unreadable sender");
+  }
   auto lets = [&](const std::wstring& url, const std::wstring& sender,
                   bool worker, bool reaches, bool leaving,
                   const std::set<std::wstring>& allowed) {

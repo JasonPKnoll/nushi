@@ -22,8 +22,10 @@ std::optional<std::wstring> OriginOf(const std::wstring& url) {
 
 }  // namespace
 
-std::wstring SenderOf(const std::wstring& origin, const std::wstring& referer) {
-  if (!origin.empty() && origin != L"null") return origin;
+std::optional<std::wstring> SenderOf(std::optional<std::wstring> origin,
+                                     std::optional<std::wstring> referer) {
+  if (!origin || !referer) return std::nullopt;
+  if (!origin->empty() && *origin != L"null") return origin;
   return referer;
 }
 
@@ -35,8 +37,8 @@ bool SameOrigin(const std::wstring& a, const std::wstring& b) {
 bool LetsRequest(const LocalRequest& request, const std::wstring& page,
                  bool reaches, bool leaving,
                  const std::set<std::wstring>& allowed) {
-  if (!reaches) return false;
-  if (!request.sender.empty()) return ReachesLocal(request.sender, allowed);
+  if (!reaches || !request.sender) return false;
+  if (!request.sender->empty()) return ReachesLocal(*request.sender, allowed);
   if (request.worker) return false;
   return !leaving || SameOrigin(request.url, page);
 }

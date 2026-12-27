@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <set>
 #include <string>
 
@@ -19,7 +20,9 @@ namespace browser {
 // What sent a request, as its |origin| and |referer| headers say: the
 // Origin unless it's opaque (`null`), else the Referer; '' when neither
 // says. A page can leave its Referer out but name no other origin.
-std::wstring SenderOf(const std::wstring& origin, const std::wstring& referer);
+// A failed read of either header gives no value.
+std::optional<std::wstring> SenderOf(std::optional<std::wstring> origin,
+                                     std::optional<std::wstring> referer);
 
 // Whether |a| and |b| are of one origin: the scheme, host and port, a
 // default port dropped.
@@ -28,8 +31,8 @@ bool SameOrigin(const std::wstring& a, const std::wstring& b);
 // A request for a local address, other than the main frame's own load.
 struct LocalRequest {
   std::wstring url;
-  // SenderOf's, '' when the headers named none.
-  std::wstring sender;
+  // SenderOf's, empty for no sender, nullopt for unreadable headers.
+  std::optional<std::wstring> sender;
   // A shared or service worker's, not a document's (or its own worker's).
   bool worker = false;
 };
@@ -38,7 +41,7 @@ struct LocalRequest {
 // |reaches| saying whether it may reach the local network (`ReachesLocal`,
 // with the load in flight), |leaving| that a site's page left the tab for
 // it a moment ago:
-// - never when the page on screen can't reach;
+// - never when the page on screen can't reach or a header read failed;
 // - one whose sender is named, when the sender may reach too (a site's
 //   frame or worker in a local page doesn't);
 // - one that names none (a page's `no-referrer`), from a document, unless
