@@ -123,14 +123,14 @@ func TestWhatAServerPrintsIsMasked(t *testing.T) {
 			files:   []model.MCPServer{{Name: "s", Scope: "user"}},
 			checked: []model.MCPServer{{Name: "s", State: "failed", Detail: c.said}, {Name: "x", Scope: "project", State: "failed", Detail: c.said}},
 		}, nil)
-		got, _, err := svc.List(context.Background(), "/f", true)
+		got, _, err := svc.List(context.Background(), testcheck.Abs("/f"), true)
 		if err != nil || len(got) != 2 {
 			t.Fatalf("%s: %v %v", c.name, got, err)
 		}
-		_, checkErr, _ := New("pig", &fakeConfig{checkErr: errors.New("pig mcp list: " + c.said)}, nil).List(context.Background(), "/f", true)
+		_, checkErr, _ := New("pig", &fakeConfig{checkErr: errors.New("pig mcp list: " + c.said)}, nil).List(context.Background(), testcheck.Abs("/f"), true)
 		account := New("claude", &fakeConfig{accountErr: errors.New("signing in to s didn't finish: " + c.said)}, nil)
-		loginErr := account.Login(context.Background(), "/f", "s")
-		logoutErr := account.Logout(context.Background(), "/f", "s")
+		loginErr := account.Login(context.Background(), testcheck.Abs("/f"), "s")
+		logoutErr := account.Logout(context.Background(), testcheck.Abs("/f"), "s")
 		if checkErr == nil || loginErr == nil || logoutErr == nil {
 			t.Fatalf("%s: %v %v %v", c.name, checkErr, loginErr, logoutErr)
 		}

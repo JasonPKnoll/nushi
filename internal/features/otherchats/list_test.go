@@ -23,9 +23,9 @@ func TestChatsList(t *testing.T) {
 	var got struct{ Chats []listed }
 	testcheck.NoErr(t, json.Unmarshal([]byte(text), &got))
 	want := []listed{
-		{ID: "review", Title: "Cart review", Agent: "Ante", Model: "neon", Folder: "/work/shop-wt/cart", Project: "/work/shop", State: "working", Updated: "2026-03-04T11:00:00Z"},
-		{ID: "fresh", Title: "", Agent: "Claude", Folder: "/work/blog", State: "new", Updated: "2026-03-04T10:00:00Z"},
-		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: "/work/blog", State: "asleep", Updated: "2026-03-04T09:00:00Z"},
+		{ID: "review", Title: "Cart review", Agent: "Ante", Model: "neon", Folder: testcheck.Abs("/work/shop-wt/cart"), Project: testcheck.Abs("/work/shop"), State: "working", Updated: "2026-03-04T11:00:00Z"},
+		{ID: "fresh", Title: "", Agent: "Claude", Folder: testcheck.Abs("/work/blog"), State: "new", Updated: "2026-03-04T10:00:00Z"},
+		{ID: "old", Title: "Fix the footer", Agent: "Claude", Folder: testcheck.Abs("/work/blog"), State: "asleep", Updated: "2026-03-04T09:00:00Z"},
 	}
 	if testcheck.JSON(t, got.Chats) != testcheck.JSON(t, want) {
 		t.Errorf("listed\n%s\nwant\n%s", text, testcheck.JSON(t, want))
@@ -43,8 +43,8 @@ func TestChatsList(t *testing.T) {
 func TestChatsListSaysWhatAChatHas(t *testing.T) {
 	f := someChats()
 	f.records = []model.ChatRecord{
-		{ID: "oven", Agent: "claude", Title: "Oven timer", Folder: "/work/shop-wt/oven", HasMessages: true, Pin: 2, Color: "amber", StartedBy: "caller", Done: true,
-			Worktree: &model.Worktree{Path: "/work/shop-wt/oven", Repo: "/work/shop", Branch: "nushi/oven-timer"},
+		{ID: "oven", Agent: "claude", Title: "Oven timer", Folder: testcheck.Abs("/work/shop-wt/oven"), HasMessages: true, Pin: 2, Color: "amber", StartedBy: "caller", Done: true,
+			Worktree: &model.Worktree{Path: testcheck.Abs("/work/shop-wt/oven"), Repo: testcheck.Abs("/work/shop"), Branch: "nushi/oven-timer"},
 			GitHub:   &model.ChatGitHub{Host: "github.com", Repo: "garden/bakery-site", Number: 12, Pull: true},
 			Pulls:    []model.ChatGitHub{{Host: "github.com", Repo: "garden/bakery-site", Number: 14, Pull: true}}},
 		{ID: "rye", Agent: "claude", HasMessages: true, Done: true, Failed: true, StartedBy: "other",
@@ -56,7 +56,7 @@ func TestChatsListSaysWhatAChatHas(t *testing.T) {
 	s := &Set{}
 	s.Use(f)
 	got := listOf(t, s, `{}`).Chats
-	if want := (listed{ID: "oven", Title: "Oven timer", Agent: "Claude", Folder: "/work/shop-wt/oven", Project: "/work/shop", Branch: "nushi/oven-timer",
+	if want := (listed{ID: "oven", Title: "Oven timer", Agent: "Claude", Folder: testcheck.Abs("/work/shop-wt/oven"), Project: testcheck.Abs("/work/shop"), Branch: "nushi/oven-timer",
 		Pulls: []string{"garden/bakery-site#12", "garden/bakery-site#14"}, State: "unread", Pinned: true, Color: "amber", Started: true, Updated: got[0].Updated}); testcheck.JSON(t, got[0]) != testcheck.JSON(t, want) {
 		t.Errorf("listed %s, want %s", testcheck.JSON(t, got[0]), testcheck.JSON(t, want))
 	}

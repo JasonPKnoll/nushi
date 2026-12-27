@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // garden is a project at a temp folder's real path, with a nested folder
@@ -248,7 +249,7 @@ func TestAProjectAddNeverGoesInYourSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", folder)
+	testcheck.Home(t, folder)
 	for _, anteHome := range []string{filepath.Join(folder, ".ante"), ""} {
 		t.Setenv("ANTE_HOME", anteHome)
 		yours := filepath.Join(folder, ".ante", "settings.json")

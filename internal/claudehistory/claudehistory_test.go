@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // Gone is true only when the folder's history folder can be read and the
@@ -28,6 +30,9 @@ func TestGone(t *testing.T) {
 	}
 	if local(projects).HistoryGone("../s2", folder) || local(projects).HistoryGone("", folder) {
 		t.Error("gone for a bad id")
+	}
+	if !testcheck.ModeBits {
+		return // Windows's chmod can't make a folder unreadable
 	}
 	if err := os.Chmod(dir, 0); err != nil {
 		t.Fatal(err)
@@ -58,6 +63,9 @@ func TestGoneNotWhenTheTranscriptMoved(t *testing.T) {
 	}
 	if !local(projects).HistoryGone("s2", folder) {
 		t.Error("not gone, though no history folder has the transcript")
+	}
+	if !testcheck.ModeBits {
+		return // Windows's chmod can't make a folder unreadable
 	}
 	if err := os.Chmod(moved, 0); err != nil {
 		t.Fatal(err)

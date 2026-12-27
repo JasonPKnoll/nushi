@@ -26,7 +26,7 @@ func checked(rs []root) []testcheck.Root {
 // folder itself.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("OPENCODE_CONFIG_DIR", "")
 	folder := filepath.Join(home, "code", "repo")
@@ -67,7 +67,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // reads it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("OPENCODE_CONFIG_DIR", "")
 	folder := filepath.Join(home, "code", "repo")

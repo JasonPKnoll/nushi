@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	fakeServer = filepath.Join(dir, "fakeserver")
+	if runtime.GOOS == "windows" {
+		fakeServer += ".exe"
+	}
 	if out, err := exec.Command("go", "build", "-o", fakeServer, "./testdata/fakeserver").CombinedOutput(); err != nil {
 		panic(fmt.Sprintf("building the fake server: %v\n%s", err, out))
 	}
@@ -71,6 +75,13 @@ func (f *fakeChats) set(c model.ChatRecord) {
 	f.mu.Unlock()
 }
 
+// inJSON is s as it is inside a JSON string: the fake server's path in a
+// launch file, whose backslashes on Windows are escapes.
+func inJSON(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b[1 : len(b)-1])
+}
+
 type plainEnv struct{}
 
 func (plainEnv) Environ() []string {
@@ -90,7 +101,7 @@ func busy(s *Service) bool {
 func setup(t *testing.T, configurations ...string) (*Service, *fakeChats, string) {
 	t.Helper()
 	folder := t.TempDir()
-	file := `{"version": "0.0.1", "configurations": [` + strings.ReplaceAll(strings.Join(configurations, ","), "$SERVER", fakeServer) + `]}`
+	file := `{"version": "0.0.1", "configurations": [` + strings.ReplaceAll(strings.Join(configurations, ","), "$SERVER", inJSON(fakeServer)) + `]}`
 	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"), file)
 	chats := &fakeChats{chats: map[string]model.ChatRecord{"c": {ID: "c", Folder: folder}}}
 	s := New(Options{Chats: chats, Procs: proctree.Tree{}, Env: plainEnv{},

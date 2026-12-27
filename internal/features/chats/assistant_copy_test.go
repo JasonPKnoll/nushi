@@ -1,20 +1,17 @@
 package chats
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // The assistant's chat keeps its copy with Keep transcripts off, and a
 // clear, by hand or by age, skips it; another chat's goes as before.
 func TestTheAssistantsCopyIsAlwaysKept(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	off := func() bool { return false }
 	svc, _, a := newAssistant(t, Options{Copies: store, CopiesOn: off})
 	other := startChat(t, svc, t.TempDir())
@@ -53,8 +50,7 @@ func TestTheAssistantsCopyIsAlwaysKept(t *testing.T) {
 // the daemon started stays asleep when shown, on its copy, as any chat
 // does with copies on: no agent starts until a message.
 func TestTheAssistantsChatStaysAsleepWithoutCopies(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	off := func() bool { return false }
 	sessions := &memSessions{}
 	agent := &fakeAgent{}

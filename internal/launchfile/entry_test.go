@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -182,7 +183,7 @@ func TestCwd(t *testing.T) {
 	testcheck.NoErr(t, os.Symlink(outside, filepath.Join(p.folder, "out")))
 	testcheck.NoErr(t, os.Symlink("web", filepath.Join(p.folder, "in")))
 	testcheck.Write(t, filepath.Join(p.folder, "file"), "")
-	for cwd, want := range map[string]string{
+	cases := map[string]string{
 		"":                      "",
 		".":                     "",
 		"web":                   "",
@@ -193,10 +194,17 @@ func TestCwd(t *testing.T) {
 		"../x":                  "must be a folder inside",
 		"web/../../x":           "must be a folder inside",
 		"/tmp":                  "must be a folder inside",
+		"/web":                  "must be a folder inside", // a drive's root on Windows, not the project's web
 		"${workspaceFolder}/..": "must be a folder inside",
 		"nowhere":               "names no folder",
 		"file":                  "must be a folder",
-	} {
+	}
+	if runtime.GOOS == "windows" {
+		cases[`\web`] = "must be a folder inside"
+		cases[`.\web`] = ""
+		cases[p.folder+`\web`] = ""
+	}
+	for cwd, want := range cases {
 		e := p.entry(json.RawMessage(`{"name": "a", "program": "a.js", "cwd": ` + testcheck.JSON(t, cwd) + `}`))
 		if got := e.Problem; (want == "") != (got == "") || !strings.Contains(got, want) {
 			t.Errorf("%q: problem %q, want %q", cwd, got, want)
@@ -220,7 +228,7 @@ func TestCheckCwd(t *testing.T) {
 	if err := CheckCwd(p.folder, e.Cwd); err == nil || !strings.Contains(err.Error(), "through no link out of it") {
 		t.Errorf("a swapped cwd: %v", err)
 	}
-	for _, c := range [][2]string{{p.folder, "web"}, {"rel", e.Cwd}, {p.folder, "/tmp"}} {
+	for _, c := range [][2]string{{p.folder, "web"}, {"rel", e.Cwd}, {p.folder, "/tmp"}, {p.folder, "/web"}, {p.folder, `\web`}} {
 		if CheckCwd(c[0], c[1]) == nil {
 			t.Errorf("%q in %q passed", c[1], c[0])
 		}

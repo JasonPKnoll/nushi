@@ -13,7 +13,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // What waits for a move to end says the chat is still moving, not that it
@@ -86,8 +85,7 @@ func TestMoveKeepsTheQueueHeld(t *testing.T) {
 func TestMoveNamesTheItemsFilesFromTheNewFolder(t *testing.T) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	var mu sync.Mutex
 	var events []model.Event
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}}, Options{Scratch: t.TempDir(), Copies: store, CopiesOn: func() bool { return true },

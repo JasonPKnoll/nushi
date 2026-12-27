@@ -39,10 +39,14 @@ import (
 )
 
 // Trust reads what a folder has opencode run.
-type Trust struct{}
+type Trust struct {
+	root string // tests supply their own filesystem root
+}
 
 // Key is what "Start anyway" for opencode is kept under (folderfiles.Key).
-func (Trust) Key(folder string) string { return folderfiles.Key("opencode", folder, files(folder)) }
+func (tr Trust) Key(folder string) string {
+	return folderfiles.Key("opencode", folder, tr.files(folder))
+}
 
 // Trusted is false: opencode keeps no trust record, and the trust feature
 // looks for Start anyway's key itself.
@@ -51,8 +55,8 @@ func (Trust) Trusted(string, []string) (bool, error) { return false, nil }
 // Runs shows every file opencode loads for a chat in folder, whole, and
 // above a config or a command what it runs (a cheap summary: a file too
 // large to show has none, and the key covers the file either way).
-func (Trust) Runs(folder string) ([]model.FolderRun, string, error) {
-	fs := files(folder)
+func (tr Trust) Runs(folder string) ([]model.FolderRun, string, error) {
+	fs := tr.files(folder)
 	var out []model.FolderRun
 	for _, f := range fs {
 		if f.Sum != nil && !f.Link && f.Size <= folderfiles.Shown {
@@ -86,7 +90,7 @@ var inConfigFolder = []string{
 // (betweenSkills): one opencode reads anything else through (a config,
 // .opencode, a plugin, a command) would load as that what the card shows
 // under its own path as a skill's file.
-func files(folder string) []folderfiles.File {
+func (tr Trust) files(folder string) []folderfiles.File {
 	home, _ := os.UserHomeDir()
 	home = realpath.Of(home)
 	// opencode walks no folders for a chat in its own config folder.
@@ -95,8 +99,8 @@ func files(folder string) []folderfiles.File {
 	// opencode walks up from the folder as the chat names it: where a link
 	// in that path makes those other folders than the real path's, both
 	// count.
-	dirs := upToRoot(realpath.Of(folder))
-	for _, dir := range upToRoot(filepath.Clean(folder)) {
+	dirs := tr.upToRoot(realpath.Of(folder))
+	for _, dir := range tr.upToRoot(filepath.Clean(folder)) {
 		if dir = realpath.Of(dir); !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
@@ -158,11 +162,14 @@ func inAny(path string, places []string) bool {
 
 // upToRoot is dir and every folder above it, / first: opencode's walk
 // doesn't stop at the repository's root or at the home folder.
-func upToRoot(dir string) []string {
-	dirs := []string{dir}
-	for dir != filepath.Dir(dir) {
-		dir = filepath.Dir(dir)
+func (tr Trust) upToRoot(dir string) []string {
+	var dirs []string
+	for tr.root == "" || realpath.Under(dir, tr.root) {
 		dirs = append(dirs, dir)
+		if dir == filepath.Dir(dir) {
+			break
+		}
+		dir = filepath.Dir(dir)
 	}
 	slices.Reverse(dirs)
 	return dirs

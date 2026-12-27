@@ -169,7 +169,7 @@ func TestCheck(t *testing.T) {
 	var got []string
 	for _, u := range uses {
 		rel, _ := filepath.Rel(root, u.Path)
-		got = append(got, rel+":"+strconv.Itoa(u.Line)+": "+u.What)
+		got = append(got, filepath.ToSlash(rel)+":"+strconv.Itoa(u.Line)+": "+u.What)
 	}
 	slices.Sort(got)
 	const (

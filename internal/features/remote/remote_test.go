@@ -258,7 +258,7 @@ func TestPairThenConnect(t *testing.T) {
 	}
 
 	for _, f := range []string{"remote.json", "remote-key.json", "devices.json"} {
-		if fi, err := os.Stat(filepath.Join(dir, f)); err != nil || fi.Mode().Perm() != 0o600 {
+		if fi, err := os.Stat(filepath.Join(dir, f)); err != nil || (testcheck.ModeBits && fi.Mode().Perm() != 0o600) {
 			t.Fatalf("%s: %v %v", f, fi.Mode(), err)
 		}
 	}

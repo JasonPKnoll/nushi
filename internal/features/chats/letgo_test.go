@@ -76,8 +76,7 @@ func lettingGo(t *testing.T, v Viewers) (*Service, *fakeAgent, *chat, *readCount
 	t.Helper()
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	copies, f := &readCounter{Copies: store}, &follower{}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch, Ready: agent.ready}},
 		Options{Scratch: t.TempDir(), Copies: copies, Publish: f.event, Viewers: v})

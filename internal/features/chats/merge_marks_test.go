@@ -1,7 +1,6 @@
 package chats
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -9,7 +8,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // reopenedDiffering has c's agent hold a history its copy shares nothing
@@ -39,8 +37,7 @@ func hasMergeMark(items []model.Item) bool {
 // The assistant's chat draws no merge marks: its copy and the replay of a
 // fresh session are one conversation. Any other chat still draws them.
 func TestNoMergeMarksInTheAssistantsChat(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, agent, c := newAssistant(t, Options{Copies: store})
 	items := reopenedDiffering(t, svc, agent, c)
 	if hasMergeMark(items) || !slices.ContainsFunc(items, func(it model.Item) bool { return it.ID == "z1" }) {

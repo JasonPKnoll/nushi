@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // oldChat is a chat with a turn in its copy, last used at ago before a
@@ -24,8 +22,7 @@ func oldChat(t *testing.T, ago time.Duration, prefs SleepPrefs) (*Service, *fake
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
 	agent.updates = []acp.SessionUpdate{chunk("m1", "ok")}
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	on := &atomic.Bool{}
 	on.Store(true)
 	sessions := &memSessions{}
@@ -208,8 +205,7 @@ func (b *blockingHas) Has(chat string) bool {
 func TestAFirstLookupDoesntHoldTheService(t *testing.T) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	copies := &blockingHas{Copies: store}
 	sessions := &memSessions{stored: []model.ChatRecord{{ID: "old", Agent: "claude", SessionID: "s1", Folder: t.TempDir()}}}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, Options{Sessions: sessions, Copies: copies})

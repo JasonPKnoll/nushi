@@ -23,7 +23,7 @@ func TestAStartRunsOnlyTheEntryShown(t *testing.T) {
 	testcheck.NoErr(t, err)
 	shown := l.Rows[0].Hash
 	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"),
-		`{"configurations": [`+strings.ReplaceAll(entry("web", p, "-delay", "1s"), "$SERVER", fakeServer)+`]}`)
+		`{"configurations": [`+strings.ReplaceAll(entry("web", p, "-delay", "1s"), "$SERVER", inJSON(fakeServer))+`]}`)
 	_, err = s.Start(t.Context(), "c", Pick{Index: 0, Hash: shown})
 	if se, ok := errors.AsType[*StartError](err); !ok || se.Kind != "the entry changed" {
 		t.Fatalf("Start = %v, want the entry changed", err)

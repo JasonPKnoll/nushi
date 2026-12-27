@@ -22,6 +22,7 @@ import (
 	"github.com/afrase/nushi/internal/agentproc"
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/procgroup"
+	"github.com/afrase/nushi/internal/shellenv"
 )
 
 // Agent is one agent as main describes it.
@@ -283,13 +284,13 @@ func (s *Service) ask(ctx context.Context, a Agent, path string) Status {
 }
 
 // lookPath finds name on the agents' PATH, else the first of also that is
-// a program.
+// a program (on Windows, with one of PATHEXT's extensions: ante.exe).
 func (s *Service) lookPath(name string, also []string) string {
 	if p := s.env.LookPath(name); p != "" {
 		return p
 	}
 	for _, p := range also {
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+		if p := shellenv.LookPath(p, s.env.Environ()); p != "" {
 			return p
 		}
 	}

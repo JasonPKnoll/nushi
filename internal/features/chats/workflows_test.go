@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // fakeWorkflows reads a run as the test says: read, by the run as the chat
@@ -713,8 +711,7 @@ func TestAWorkflowsEndIsMarkedOnce(t *testing.T) {
 // hadn't ended.
 func TestAWorkflowFollowedWhenItsItemsComeBack(t *testing.T) {
 	f := workflowService(t, Timing{}, runningAs)
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	f.c.mu.Lock()
 	f.c.copies = store
 	f.c.mu.Unlock()

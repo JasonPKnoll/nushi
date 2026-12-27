@@ -40,7 +40,7 @@ func hostile(t *testing.T) (data, marker string) {
 	testcheck.Write(t, global, config)
 	home := filepath.Join(dir, "home")
 	testcheck.Write(t, filepath.Join(home, ".gitconfig"), config)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 	t.Setenv("GIT_CONFIG_PARAMETERS", "'diff.external'='"+program+"'")
 	t.Setenv("GIT_EXTERNAL_DIFF", program)

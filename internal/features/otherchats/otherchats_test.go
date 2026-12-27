@@ -56,12 +56,12 @@ func someChats() *fakeChats {
 	at := func(h int) time.Time { return time.Date(2026, 3, 4, h, 0, 0, 0, time.UTC) }
 	return &fakeChats{
 		records: []model.ChatRecord{
-			{ID: "caller", Agent: "claude", Title: "Plan the release", Folder: "/work/shop", Updated: at(12), HasMessages: true},
-			{ID: "review", Agent: "ante", Title: "Review the cart", Name: "Cart review", Folder: "/work/shop-wt/cart", Updated: at(11), HasMessages: true,
-				Worktree: &model.Worktree{Path: "/work/shop-wt/cart", Repo: "/work/shop"}, Picks: map[string]string{"model": "neon"}},
-			{ID: "old", Agent: "claude", Title: "Fix the footer", Folder: "/work/blog", Updated: at(9), HasMessages: true},
-			{ID: "gone", Agent: "claude", Title: "Archived work", Folder: "/work/blog", Updated: at(13), Archived: true, HasMessages: true},
-			{ID: "fresh", Agent: "claude", Folder: "/work/blog", Created: at(10)},
+			{ID: "caller", Agent: "claude", Title: "Plan the release", Folder: testcheck.Abs("/work/shop"), Updated: at(12), HasMessages: true},
+			{ID: "review", Agent: "ante", Title: "Review the cart", Name: "Cart review", Folder: testcheck.Abs("/work/shop-wt/cart"), Updated: at(11), HasMessages: true,
+				Worktree: &model.Worktree{Path: testcheck.Abs("/work/shop-wt/cart"), Repo: testcheck.Abs("/work/shop")}, Picks: map[string]string{"model": "neon"}},
+			{ID: "old", Agent: "claude", Title: "Fix the footer", Folder: testcheck.Abs("/work/blog"), Updated: at(9), HasMessages: true},
+			{ID: "gone", Agent: "claude", Title: "Archived work", Folder: testcheck.Abs("/work/blog"), Updated: at(13), Archived: true, HasMessages: true},
+			{ID: "fresh", Agent: "claude", Folder: testcheck.Abs("/work/blog"), Created: at(10)},
 		},
 		status: map[string]model.Status{"review": {Busy: true}, "old": {Asleep: true}},
 		items: map[string][]model.Item{
@@ -73,6 +73,12 @@ func someChats() *fakeChats {
 			"old": {{ID: "item-1", Kind: model.UserMessage, Text: "Fix the footer"}},
 		},
 	}
+}
+
+// jsonAbs is testcheck.Abs(p) as a JSON string, for a tool's arguments.
+func jsonAbs(p string) string {
+	b, _ := json.Marshal(testcheck.Abs(p))
+	return string(b)
 }
 
 func call(t *testing.T, s *Set, tool, args string) (string, error) {

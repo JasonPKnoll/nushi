@@ -111,7 +111,7 @@ func TestAChangedEntryIsntStartedAgain(t *testing.T) {
 	s.KeepRunning()
 	s.CloseAll()
 	file := `{"configurations": [` + entry("web", p, "-delay", "1ms") + `,` + entry("docs", q) + `]}`
-	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"), strings.ReplaceAll(file, "$SERVER", fakeServer))
+	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"), strings.ReplaceAll(file, "$SERVER", inJSON(fakeServer)))
 
 	next := New(s.Options)
 	t.Cleanup(next.CloseAll)

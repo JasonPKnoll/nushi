@@ -44,7 +44,7 @@ func TestDocsExamples(t *testing.T) {
 		{"attach.json", []Entry{{Name: "my-app", Port: 3000, URL: "https://app.localhost:3000/"}}},
 		{"nextjs.json", []Entry{{Name: "web", Command: "yarn", Args: []string{"dev"}, Cwd: ".", Port: 3000}}},
 		{"multiple.json", []Entry{
-			{Name: "frontend", Command: "npm", Args: []string{"run", "dev"}, Cwd: "apps/web", Port: 3000, AutoPort: yes},
+			{Name: "frontend", Command: "npm", Args: []string{"run", "dev"}, Cwd: filepath.FromSlash("apps/web"), Port: 3000, AutoPort: yes},
 			{Name: "api", Command: "npm", Args: []string{"run", "start"}, Cwd: "server", Port: 8080, Env: map[string]string{"NODE_ENV": "development"}, AutoPort: no},
 		}},
 		{"node-script.json", []Entry{{Name: "server", Command: "node", Args: []string{"server.js", "--verbose"}, Cwd: ".", Port: 4000}}},
@@ -149,7 +149,7 @@ func TestMainCheckout(t *testing.T) {
 		t.Fatalf("got %+v", l)
 	}
 	e := l.Entries[0]
-	if e.Command != tree+"/bin/serve" || e.Cwd != tree+"/apps/web" || e.Source != (Source{Path: ClaudeFile, FromMain: true}) || e.Problem != "" {
+	if e.Command != tree+"/bin/serve" || e.Cwd != filepath.Join(tree, "apps", "web") || e.Source != (Source{Path: ClaudeFile, FromMain: true}) || e.Problem != "" {
 		t.Errorf("entry %+v", e)
 	}
 

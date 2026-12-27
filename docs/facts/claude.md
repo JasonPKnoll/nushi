@@ -129,6 +129,8 @@ An unknown or finished task can return success from `stop_task` without any even
 
 Normal completion or failure can trigger Claude's own `task-notification` turn. Killing a process group externally produced `failed`. Claude's own stop produced `killed`. The status has no separate exit code. Read the summary or output file for the number.
 
+On Windows (Windows 11, 2026-12-08, Claude Code's own background commands seen in a session) the output file is `<tmp>\claude\<project>\<session>\tasks\<id>.output`, written with the drive and backslashes: `<tmp>` is the temp folder (`%TEMP%`, as Node's `os.tmpdir` reads it) unless `CLAUDE_CODE_TMPDIR` is set, and its folder there is `claude`, with no uid, Node having no `process.getuid` on Windows.
+
 A server once logged shutdown messages after `[killed]`. Commands can also print that line themselves. Nushi prefers task status (ADR 0130). If status is missing, it waits for the file to stop growing and checks for a matching live command where possible. A Monitor on 2.1.334 supplied no file. Its events could each start a turn.
 
 On 2026-12-02, closing 2.1.334 killed a command, a Monitor and a subagent. The transcript omitted the termination events. Resume reported unfinished tasks without starting a turn. A notification already in the transcript could instead precede "No response requested." and the next prompt.
@@ -192,6 +194,8 @@ The scope tests used Claude Code 2.1.309–2.1.312 in October 2026. Server statu
 | User | `mcpServers` in `~/.claude.json` or `$CLAUDE_CONFIG_DIR/.claude.json` |
 | Local | `projects[<project>].mcpServers` in the same file. Worktrees use the main checkout. |
 | Project | `.mcp.json` in the working directory or an ancestor |
+
+On Windows, Claude Code 2.1.317 spelled each `projects` key with forward slashes (`C:/work/app`), for trust (`hasTrustDialogAccepted`) and local servers alike. `claude.ConfigKey` gives a project's key in that form.
 
 `claude mcp list` starts servers. Stored configurations and `claude mcp get` can expose environment and header values. A chat loads its servers at startup or reload. A project server marked Pending approval in the CLI connected in a headless test without a separate approval prompt.
 

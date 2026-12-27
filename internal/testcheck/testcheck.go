@@ -33,6 +33,13 @@ func JSON(t *testing.T, v any) string {
 	return string(b)
 }
 
+// InJSON is s as it goes inside a JSON string, for a path put into a
+// file's JSON by hand: a Windows path's backslashes escaped.
+func InJSON(s string) string {
+	b, _ := json.Marshal(s) // a string always marshals
+	return string(b[1 : len(b)-1])
+}
+
 // Write writes text to the file at path, private (0600), making its
 // folders (0700).
 func Write(t *testing.T, path, text string) {
@@ -68,8 +75,9 @@ func Lacks(tb testing.TB, what string) {
 }
 
 // RunInTempHome is a package's TestMain: its tests run with HOME
-// (USERPROFILE too on Windows) and XDG_CONFIG_HOME empty temp folders,
-// never the user's, which go once they end, XDG_DATA_HOME, XDG_CACHE_HOME
+// (USERPROFILE too on Windows, and LOCALAPPDATA and APPDATA in it, where
+// the daemon's default data folder is) and XDG_CONFIG_HOME empty temp
+// folders, never the user's, which go once they end, XDG_DATA_HOME, XDG_CACHE_HOME
 // and every agent's own home variable (homes) unset, so each falls back
 // into the temp home, and git reads neither the global nor the system
 // config. A test that wants a home with something in it sets its own. Go's
@@ -92,6 +100,8 @@ func RunInTempHome(m *testing.M) {
 	_ = os.Setenv("HOME", home)
 	if runtime.GOOS == "windows" {
 		_ = os.Setenv("USERPROFILE", home)
+		_ = os.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+		_ = os.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	}
 	_ = os.Setenv("XDG_CONFIG_HOME", config)
 	for _, name := range append([]string{"XDG_DATA_HOME", "XDG_CACHE_HOME"}, homes...) {
@@ -101,6 +111,44 @@ func RunInTempHome(m *testing.M) {
 	_ = os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	m.Run()
 }
+
+// Home makes dir the home folder for the rest of t: HOME, and on Windows
+// USERPROFILE too, which os.UserHomeDir reads there in place of HOME.
+func Home(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	if runtime.GOOS == "windows" {
+		t.Setenv("USERPROFILE", dir)
+	}
+}
+
+// Abs is the sample path p, written as on Unix (/work/app), as an
+// absolute path of this system: itself on Unix, on Windows the same path
+// on the temp folder's drive (C:\work\app). A test's made-up folders,
+// which are never made, go through it where the code under test takes
+// only absolute ones.
+func Abs(p string) string {
+	if runtime.GOOS != "windows" {
+		return p
+	}
+	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(p)
+}
+
+// PatternName is a folder name made of a glob's characters, x[1]*? on
+// Unix; Windows refuses * and ? in a name, so there it is x[1].
+func PatternName() string {
+	if runtime.GOOS == "windows" {
+		return "x[1]"
+	}
+	return "x[1]*?"
+}
+
+// ModeBits says whether files keep Unix mode bits, which a test of a
+// file's mode checks only where they do: not on Windows, where Go makes a
+// file's mode up from its read-only attribute (0666 or 0444, a folder
+// 0777) and its access is its access list, the data folder's protected
+// one there (ADR 0124).
+const ModeBits = runtime.GOOS != "windows"
 
 // homes are the variables that move an agent's or a CLI's own folder
 // away from the home folder, which Nushi reads: one set in a developer's

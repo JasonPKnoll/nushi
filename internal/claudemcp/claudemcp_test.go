@@ -48,7 +48,7 @@ func TestServersReadsEachScope(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
 	folder := filepath.Join(root, "repo", "sub")
 	testcheck.Write(t, filepath.Join(cfg, ".claude.json"), `{"mcpServers":{"u":{"command":"x","env":{"TOKEN":"secret"}}},
-		"projects":{"`+folder+`":{"mcpServers":{"l":{"type":"http","url":"http://l","headers":{"Authorization":"Bearer secret"}}}}}}`)
+		"projects":{"`+filepath.ToSlash(folder)+`":{"mcpServers":{"l":{"type":"http","url":"http://l","headers":{"Authorization":"Bearer secret"}}}}}}`)
 	testcheck.Write(t, filepath.Join(root, "repo", "sub", ".mcp.json"), `{"mcpServers":{"p":{"command":"near"}}}`)
 	testcheck.Write(t, filepath.Join(root, "repo", ".mcp.json"), `{"mcpServers":{"p":{"command":"far"},"q":{"command":"q"}}}`)
 	testcheck.Write(t, filepath.Join(root, ".mcp.json"), `{"mcpServers":{"bad":{},}}`) // left out, as Claude does

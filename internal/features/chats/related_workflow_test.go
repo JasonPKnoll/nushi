@@ -12,7 +12,6 @@ import (
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/realpath"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // These run the real git, as related_again_test.go's do: a workflow's
@@ -370,8 +369,7 @@ func letGoChat(t *testing.T, folder string, wt Worktrees) (*Service, *chat) {
 	t.Helper()
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}},
 		Options{Scratch: t.TempDir(), Copies: store, Worktrees: wt})
 	t.Cleanup(svc.Close)

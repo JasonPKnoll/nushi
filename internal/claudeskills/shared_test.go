@@ -104,7 +104,7 @@ func (others) Own(string) (project, yours []string)                           { 
 // nor where .claude/skills has the name already; no Delete of a file.
 func TestTheListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	cfg := filepath.Join(home, "config")
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
 	fakeClaude(t)
@@ -171,7 +171,7 @@ func TestTheListSaysWhatTrashAndLinkRefuse(t *testing.T) {
 // through a link.
 func TestTheListSaysWhyLinkRefuses(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	fakeClaude(t)
 	t.Setenv("FAKE_OUT", "[]")

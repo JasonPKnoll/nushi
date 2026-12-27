@@ -44,7 +44,9 @@ func copies(t *testing.T, sessions string) []string {
 // opened with session/load; Drop removes the copy, its lock file and its
 // artifacts.
 func TestAMoveForksTheSessionIntoTheFolder(t *testing.T) {
-	sessions, to := t.TempDir(), t.TempDir()
+	// The folder as omp writes it: a temp folder's long name on Windows,
+	// whose temp folder may be spelled short (RUNNER~1).
+	sessions, to := t.TempDir(), acptest.Spelled(t.TempDir())
 	run, ranFile := oneShot(t, sessions)
 	moved, err := Mover{}.MoveSession(t.Context(), run, "original-1", "/old/folder", to)
 	testcheck.NoErr(t, err)

@@ -42,7 +42,7 @@ func setup(t *testing.T) (agent, top, deeper string) {
 	agent, _ = filepath.EvalSymlinks(t.TempDir())
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", agent)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	above, _ := filepath.EvalSymlinks(t.TempDir())
 	top = filepath.Join(above, "repo")
 	deeper = filepath.Join(top, "sub", "deeper")
@@ -76,13 +76,13 @@ func TestTrust(t *testing.T) {
 		t.Error("a switch for a skill Pi doesn't load")
 	}
 	// The repository's root trusted covers the folder; its own false wins.
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(top)+`": true}`)
 	l, _ = skills.List(ctx, deeper)
 	want = "project pigonly on|shared mine on|shared release on|shared everyday on"
 	if g := listed(l.Skills); g != want {
 		t.Errorf("trusted:\n%s\nwant\n%s", g, want)
 	}
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true, "`+deeper+`": false}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(top)+`": true, "`+testcheck.InJSON(deeper)+`": false}`)
 	if l, _ := skills.List(ctx, deeper); !strings.Contains(listed(l.Skills), "release untrusted") {
 		t.Errorf("a nearer false: %s", listed(l.Skills))
 	}
@@ -99,7 +99,7 @@ func TestTrust(t *testing.T) {
 // A linked .agents or .agents/skills is left out.
 func TestLinkedRootsLeftOut(t *testing.T) {
 	agent, top, deeper := setup(t)
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(top)+`": true}`)
 	elsewhere := t.TempDir()
 	skill(t, filepath.Join(elsewhere, "skills"), "victim")
 	if err := os.Symlink(elsewhere, filepath.Join(top, "sub", ".agents")); err != nil {
@@ -115,7 +115,7 @@ func TestLinkedRootsLeftOut(t *testing.T) {
 // matches, and the switch says so.
 func TestSetSkillOn(t *testing.T) {
 	agent, top, deeper := setup(t)
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(top)+`": true}`)
 	testcheck.Write(t, filepath.Join(agent, "settings.json"), `{"theme": "dark", "skills": ["!every*"]}`)
 	ctx := context.Background()
 	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", false); err != nil {
@@ -141,7 +141,7 @@ func TestSetSkillOn(t *testing.T) {
 
 	// A project file of its own shape: only the skills value changes, every
 	// other byte kept; an old absolute entry goes; no path of yours goes in.
-	own := "{\"theme\":\"light\",   \"skills\" : [\"!old*\", \"-" + filepath.Join(top, ".agents", "skills", "release") + "\"],\n\t\"z\": {\"a\": 1}\n}"
+	own := "{\"theme\":\"light\",   \"skills\" : [\"!old*\", \"-" + testcheck.InJSON(filepath.Join(top, ".agents", "skills", "release")) + "\"],\n\t\"z\": {\"a\": 1}\n}"
 	testcheck.Write(t, filepath.Join(deeper, ".pi", "settings.json"), own)
 	if err := skills.SetSkillOn(ctx, deeper, "shared", "release", true); err != nil {
 		t.Fatal(err)
@@ -209,7 +209,7 @@ func TestSetSkillOn(t *testing.T) {
 // folder's file isn't written, as your patterns there are unknown.
 func TestSetSkillOnRefusedPastYourBrokenSettings(t *testing.T) {
 	agent, top, deeper := setup(t)
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+top+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(top)+`": true}`)
 	testcheck.Write(t, filepath.Join(agent, "settings.json"), `{"skills": [`)
 	ctx := context.Background()
 	l, _ := skills.List(ctx, deeper)
@@ -225,7 +225,7 @@ func TestSetSkillOnRefusedPastYourBrokenSettings(t *testing.T) {
 func TestPiGHasItsOwnFolders(t *testing.T) {
 	agent, home, repo := t.TempDir(), t.TempDir(), realpath.Of(t.TempDir())
 	t.Setenv("PIG_CODING_AGENT_DIR", agent)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	skill(t, filepath.Join(agent, "skills"), "mine")
 	skill(t, filepath.Join(repo, ".pig", "skills"), "theirs")
 	skill(t, filepath.Join(repo, ".pi", "skills"), "other")
@@ -241,7 +241,7 @@ func TestPiGHasItsOwnFolders(t *testing.T) {
 	if err := p.SetSkillOn(ctx, repo, "project", "theirs", false); err == nil || !strings.Contains(err.Error(), "/trust in pig") {
 		t.Errorf("switching an untrusted skill: %v", err)
 	}
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+repo+`": true}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(repo)+`": true}`)
 	if err := p.SetSkillOn(ctx, repo, "project", "theirs", false); err != nil {
 		t.Fatal(err)
 	}

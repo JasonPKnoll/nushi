@@ -26,7 +26,7 @@ func TestWhatOmpLoads(t *testing.T) {
 	runs, key, _ := tr.Runs(sub)
 	var got []string
 	for _, r := range runs {
-		got = append(got, strings.TrimPrefix(r.File, repo))
+		got = append(got, filepath.ToSlash(strings.TrimPrefix(r.File, repo)))
 	}
 	want := "/.omp/extensions/x.ts /pkg/lsp.json /pkg/.claude/hooks/pre/h.ts /pkg/.claude/commands/go/index.ts"
 	if strings.Join(got, " ") != want || key == "" {
@@ -58,7 +58,7 @@ func TestDebugAdapters(t *testing.T) {
 	runs, _, _ := tr.Runs(sub)
 	var got []string
 	for _, r := range runs {
-		got = append(got, strings.TrimPrefix(r.File, repo))
+		got = append(got, filepath.ToSlash(strings.TrimPrefix(r.File, repo)))
 	}
 	if want := "/dap.json /tools/.dap.yml"; strings.Join(got, " ") != want {
 		t.Errorf("shown %v\nwant %s", got, want)
@@ -70,12 +70,15 @@ func TestDebugAdapters(t *testing.T) {
 func TestCommandsUnderAPathWithPatternCharacters(t *testing.T) {
 	var tr Trust
 	base, _ := filepath.EvalSymlinks(t.TempDir())
-	dir := filepath.Join(base, "x[1]*?")
+	dir := filepath.Join(base, testcheck.PatternName())
 	module := filepath.Join(dir, ".claude", "commands", "go", "index.ts")
 	testcheck.Write(t, module, "command")
 	runs, key, _ := tr.Runs(dir)
 	if len(runs) != 1 || runs[0].File != module || key == "" {
 		t.Fatalf("runs %v, key %q", runs, key)
+	}
+	if !testcheck.ModeBits {
+		return // Windows's chmod can't make a folder unreadable
 	}
 	commands := filepath.Dir(filepath.Dir(module))
 	testcheck.NoErr(t, os.Chmod(commands, 0))

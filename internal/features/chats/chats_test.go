@@ -49,7 +49,7 @@ func TestPromptStreamsTheReply(t *testing.T) {
 
 	if p := agent.prompt; len(p) != 3 || p[0].Text.Text != "hi" || p[1].ResourceLink.Name != "a b.go" ||
 		p[2].Image == nil || p[2].Image.Data != "iVBORw==" || p[2].Image.MimeType != "image/png" ||
-		p[1].ResourceLink.URI != "file://"+strings.ReplaceAll(folder, " ", "%20")+"/a%20b.go" {
+		p[1].ResourceLink.URI != fileURL(folder)+"/a%20b.go" {
 		t.Errorf("prompt = %+v %+v", p[0], p[len(p)-1].ResourceLink)
 	}
 
