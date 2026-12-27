@@ -90,6 +90,7 @@ class Composer extends StatefulWidget {
     this.folder = false,
     this.commands = true,
     this.room,
+    this.keyboardOpen = false,
   });
 
   /// The chat; what's written is its draft, which outlives the box.
@@ -108,6 +109,9 @@ class Composer extends StatefulWidget {
   /// On the phone, the height its screen has under its title and over its
   /// keyboard, which the composer shares with the chat ([PhoneRoom]).
   final double? room;
+
+  /// Read above the phone's Scaffold, which removes the keyboard inset.
+  final bool keyboardOpen;
 
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
@@ -557,13 +561,18 @@ class _ComposerState extends State<Composer> {
             final roomy = !touch && room.maxWidth >= Composer.pickersFrom;
             final choosing = _completions.choices.isNotEmpty && !_locked;
             final cards = _cards > 0;
+            final ways = touch
+                ? PhoneWay.of(chat, written: written)
+                : const <PhoneWay>[];
+            final stopInMenu = ways.contains(PhoneWay.now) && !chat.stopping;
             final phone = touch
                 ? PhoneRoom.of(
                     context,
                     widget.room ?? MediaQuery.sizeOf(context).height,
                     width: room.maxWidth,
-                    ways: PhoneWay.of(chat, written: written),
+                    ways: ways,
                     options: chat.config.isNotEmpty,
+                    keyboardOpen: widget.keyboardOpen,
                     over:
                         choosing ||
                         chat.queue.isNotEmpty ||
@@ -575,6 +584,7 @@ class _ComposerState extends State<Composer> {
                   )
                 : null;
             final tight = phone?.tight ?? false;
+            final foldOptions = phone?.foldOptions ?? false;
             if (!(phone?.folds ?? false)) _unfolded = false;
             final away = choosing || (phone?.folds ?? false) && !_unfolded;
             final pickers = Pickers(
@@ -598,7 +608,10 @@ class _ComposerState extends State<Composer> {
             final plus = PlusMenu(
               box: _box,
               locked: _locked,
-              options: tight
+              onStop: stopInMenu
+                  ? () => stopTurn(context, chat, widget.daemon)
+                  : null,
+              options: foldOptions
                   ? _menus.rows(ConfigPicks.of(chat).shown(chat.config))
                   : const [],
               onAttach: () => unawaited(_attach()),
@@ -764,6 +777,7 @@ class _ComposerState extends State<Composer> {
                           needsModel: _needsModel,
                           onSend: _send,
                           tight: tight,
+                          stopInMenu: stopInMenu,
                           folded: phone.folds
                               ? FoldedOver(
                                   plan: pinnedPlan(chat.items) != null,
@@ -816,7 +830,7 @@ class _ComposerState extends State<Composer> {
                 if (!roomy && chat.config.isNotEmpty)
                   FoldedAway(
                     // Behind the + then, which opens these same menus.
-                    folded: tight,
+                    folded: foldOptions,
                     child: Padding(
                       padding: EdgeInsets.only(top: touch ? 0 : 6),
                       child: pickers,

@@ -231,7 +231,7 @@ void main() {
           from: fernIdle(),
           to: _busy(),
           on: _send,
-          over: _stop,
+          over: _queue,
           sends: [],
         ),
       );

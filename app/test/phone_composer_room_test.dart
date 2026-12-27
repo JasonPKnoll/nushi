@@ -203,7 +203,8 @@ void main() {
         // What's written, and what's done with it.
         expect(boxField.hitTestable(), findsOne);
         expect(tester.getSize(boxField).height, greaterThanOrEqualTo(44));
-        for (final b in [_queue, _stopAndSend, _stop]) {
+        expect(_stop, findsNothing);
+        for (final b in [_queue, _stopAndSend]) {
           _reached(tester, b);
         }
         final bottom = tester.getRect(find.byType(Composer)).bottom;
@@ -230,7 +231,7 @@ void main() {
           }
           expect(_shows(tester), greaterThan(0));
           expect(find.text('Waiting for you').hitTestable(), findsOne);
-          for (final b in [_queue, _stopAndSend, _stop, folded]) {
+          for (final b in [_queue, _stopAndSend, folded]) {
             _reached(tester, b);
           }
         }
@@ -299,6 +300,28 @@ void main() {
 
   group('the options', () {
     final on = _screens['320 over the keyboard']!;
+
+    testWidgets('on a tall phone the keyboard frees the entire options row '
+        'and closing it brings the row back', (tester) async {
+      final (phone, fake) = await openFern(tester);
+      await says(tester, fake, config: fernConfig());
+      await write(tester, 'Go on');
+      final field = tester.state(find.byType(EditableText));
+      final options = find.text('Auto').hitTestable();
+      final box = find.byType(Composer);
+      final height = tester.getSize(box).height;
+      expect(options, findsOne);
+      await _keyboard(tester, phone, 336);
+      expect(options, findsNothing);
+      expect(find.byTooltip(plusOptionsTooltip), findsOne);
+      expect(tester.getSize(box).height, height - TouchTargets.size);
+      await _keyboard(tester, phone, 0);
+      expect(options, findsOne);
+      expect(tester.getSize(box).height, height);
+      expect(tester.state(find.byType(EditableText)), same(field));
+      expect(fernState(phone).draft.text.text, 'Go on');
+      await _close(tester, phone);
+    });
 
     testWidgets('are under the box with room, and in the +’s menu without, '
         'where they open and pick the same', (tester) async {

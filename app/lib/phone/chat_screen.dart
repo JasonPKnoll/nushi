@@ -154,6 +154,7 @@ class ChatScreen extends StatelessWidget {
                   daemon: daemon,
                   folder: !assistant,
                   room: room,
+                  keyboardOpen: typing,
                 ),
               ),
       ),

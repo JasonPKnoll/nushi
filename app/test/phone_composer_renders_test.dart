@@ -33,6 +33,7 @@ final Map<String, _State> _states = {
   'idle': (status: fernIdle(), keyboard: false, make: null),
   'idle_draft': (status: fernIdle(), keyboard: true, make: _written),
   'busy': (status: null, keyboard: false, make: null),
+  'empty_keyboard': (status: null, keyboard: true, make: null),
   'busy_draft': (status: null, keyboard: false, make: _written),
   'busy_keyboard': (status: null, keyboard: true, make: _written),
   'lines': (
@@ -107,6 +108,7 @@ void main() {
     for (final (screen, scale) in const [
       ('320', 1.0),
       ('320', 2.0),
+      ('430', 1.0),
       ('landscape', 1.0),
       ('landscape', 1.6),
     ]) {

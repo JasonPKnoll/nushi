@@ -101,7 +101,7 @@ Anyone holding a paired phone has full access to chats, permissions, terminals, 
 
 Return starts a new line in the composer. This prevents an accidental key press from sending an unfinished draft or interrupting a turn.
 
-- **Sends:** The composer submits a draft with `SendPrompt` only when you press **Send**, **Queue**, **Send instead** or **Stop and send**.
+- **Sends:** The composer submits a draft with `SendPrompt` only when you press **Send**, **Queue**, **Send instead** or **Stop and send**. Both ■ and **+ › Stop and keep draft** request `CancelTurn` without submitting the draft.
 - **See:** [ADR 0147](../adr/0147-enter-starts-a-new-line.md), `app/lib/composer/composer.dart`.
 
 ### Where a chat was read on the phone

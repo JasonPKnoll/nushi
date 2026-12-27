@@ -31,12 +31,14 @@ class PlusMenu extends StatelessWidget {
     super.key,
     this.locked = false,
     this.options = const [],
+    this.onStop,
   });
 
   final List<MenuEntry> options;
   final VoidCallback onAttach;
   final VoidCallback onMention;
   final VoidCallback onSlash;
+  final Future<void> Function()? onStop;
   final bool locked;
 
   /// The box the + sits in: the menu opens over it, as Claude's does.
@@ -63,6 +65,13 @@ class PlusMenu extends StatelessWidget {
         ),
         MenuEntry('Mention a file', line: LineIcon.at, onPick: onMention),
         MenuEntry('Slash commands', line: LineIcon.slashBox, onPick: onSlash),
+        if (onStop != null)
+          MenuEntry(
+            'Stop and keep draft',
+            icon: Icons.stop_circle_outlined,
+            onPick: onStop,
+            running: 'Stopping…',
+          ),
         if (options.isNotEmpty) ...[MenuEntry.divider, ...options],
       ],
       builder: (context, open) => PlusButton(

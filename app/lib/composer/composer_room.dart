@@ -17,6 +17,7 @@ import 'package:nushi/flutter_ui.dart';
 class PhoneRoom {
   const new _({
     required this.tight,
+    required this.foldOptions,
     required this.folds,
     required this.lines,
     required this.most,
@@ -36,6 +37,7 @@ class PhoneRoom {
     required double width,
     required List<PhoneWay> ways,
     required bool options,
+    required bool keyboardOpen,
     required bool over,
     required bool cards,
     required bool choosing,
@@ -44,6 +46,7 @@ class PhoneRoom {
   }) {
     final scaler = MediaQuery.textScalerOf(context);
     final tight = height / scaler.scale(1) < _tightUnder;
+    final foldOptions = keyboardOpen || tight;
     final line = PhoneBox.textHeight(context);
     final first = PhoneBox.lineHeight(context) - line;
     double under({required bool folded}) =>
@@ -84,7 +87,7 @@ class PhoneRoom {
             0,
             height * share -
                 outside -
-                (options && !tight ? TouchTargets.size : 0),
+                (options && !foldOptions ? TouchTargets.size : 0),
           );
     // Two places that scroll, or in a tight one the same for both.
     final inBox = cards && !tight;
@@ -94,6 +97,7 @@ class PhoneRoom {
     final two = !above && !inBox && left(2, foot) >= chat;
     return PhoneRoom._(
       tight: tight,
+      foldOptions: foldOptions,
       folds: folds,
       lines: math.min(wanted, fit.floor()).clamp(two ? 2 : 1, _mostLines),
       most: most.toDouble(),
@@ -121,6 +125,9 @@ class PhoneRoom {
 
   /// Whether there's little room.
   final bool tight;
+
+  /// Move the agent's options into + while typing, even on a tall phone.
+  final bool foldOptions;
 
   /// Whether there's none for what's over the box, with a line of the chat:
   /// it's behind a button in the box then ([FoldedOver]).

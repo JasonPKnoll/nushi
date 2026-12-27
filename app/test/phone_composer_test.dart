@@ -77,16 +77,16 @@ void main() {
     ('its side', Size(844, 390), 1.0),
     ('its side at 1.6', Size(844, 390), 1.6),
   ]) {
-    testWidgets('at work: Queue, Stop and send and Stop, each apart and a '
+    testWidgets('at work: Queue and Stop and send, each apart and a '
         'finger’s size, $name', (tester) async {
       final (phone, fake) = await openFern(tester, size: size, scale: scale);
       expect(_hint(tester), 'Queue a message');
       expect(_queue, findsNothing);
       expect(_stop, findsOne);
       await write(tester, 'Go on');
+      expect(_stop, findsNothing);
       final targets = [
         find.byType(PlusButton),
-        _stop,
         _queue,
         _stopAndSend,
       ].map(tester.getRect).toList();
@@ -134,15 +134,32 @@ void main() {
     });
   }
 
-  testWidgets('Stop stops, sends nothing and keeps what’s written', (
+  testWidgets('Stop moves to + and keeps the draft without sending it', (
     tester,
   ) async {
     final (phone, fake) = await openFern(tester);
+    final width = tester.getSize(boxField).width;
     await write(tester, 'Go on');
-    await _tap(tester, _stop);
+    expect(tester.getSize(boxField).width, greaterThan(width));
+    await _tap(tester, find.byType(PlusButton));
+    await _tap(tester, find.text('Stop and keep draft'));
     expect(asked(fake).stopped, hasLength(1));
     expect(asked(fake).sent, isEmpty);
     expect(tester.widget<TextField>(boxField).controller!.text, 'Go on');
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('clearing a draft restores Stop, also available during the '
+      'agent’s own work with no Stop and send', (tester) async {
+    final (phone, fake) = await openFern(tester);
+    await write(tester, 'Go on');
+    expect(_stop, findsNothing);
+    await write(tester, '');
+    expect(_stop.hitTestable(), findsOne);
+    await says(tester, fake, status: ChatStatus(busy: true, ownTurn: true));
+    await write(tester, 'Go on');
+    expect(_stopAndSend, findsNothing);
+    expect(_stop.hitTestable(), findsOne);
     await endPhone(tester, phone);
   });
 
@@ -359,7 +376,7 @@ void main() {
     final top = tester.getRect(boxField).top;
     expect(top, greaterThan(100));
     expect(_queue.hitTestable(), findsOne);
-    expect(_stop.hitTestable(), findsOne);
+    expect(_stopAndSend.hitTestable(), findsOne);
     phone.platform.keyboard.value = 0;
     await tester.pumpAndSettle();
     await endPhone(tester, phone);
