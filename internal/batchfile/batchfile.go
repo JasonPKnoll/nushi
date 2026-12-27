@@ -68,7 +68,17 @@ func Command(path string, args, env []string) (prog string, progArgs, progEnv []
 		}
 		return node, append([]string{sh.script}, args...), withNodePath(env, sh.nodePath), nil
 	}
-	if !plain(path) || slices.ContainsFunc(args, func(a string) bool { return !plain(a) }) {
+	// In quotes or out: cmd /c drops the quotes around a path with one of
+	// special, and so ends it at its first space.
+	if !plain(name) {
+		return "", nil, nil, fmt.Errorf("%s is a batch file whose name cmd.exe would read as commands of its own "+
+			"(it has one of %s): rename it, or install its .exe instead", path, special)
+	}
+	if !plain(path) {
+		return "", nil, nil, fmt.Errorf("%s is a batch file in a folder whose path cmd.exe would read as commands of its own "+
+			"(it has one of %s): move it, or install its .exe instead", path, special)
+	}
+	if slices.ContainsFunc(args, func(a string) bool { return !plain(a) }) {
 		return "", nil, nil, fmt.Errorf("%s is a batch file, and cmd.exe would read an argument as commands of its own "+
 			"(it has one of %s or a line break): install its .exe instead", name, special)
 	}

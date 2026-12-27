@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
@@ -12,12 +11,9 @@ import (
 )
 
 func TestBackgroundCommands(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Claude's background commands aren't followed on Windows yet: their folder there isn't known")
-	}
 	tmp := t.TempDir()
 	t.Setenv("CLAUDE_CODE_TMPDIR", tmp)
-	user := "claude-" + strconv.Itoa(os.Getuid())
+	user := taskUser()
 	dir := filepath.Join(tmp, user, "-Users-me-app", "s1", "tasks")
 	testcheck.NoErr(t, os.MkdirAll(dir, 0o700))
 	file := filepath.Join(dir, "b1.output")
@@ -106,8 +102,11 @@ func TestBackgroundCommands(t *testing.T) {
 		t.Error("read a claude-<uid> folder out of Claude's temp root")
 	}
 	t.Setenv("CLAUDE_CODE_TMPDIR", "")
-	if !taskFile("b1", "/tmp/"+user+"/-Users-me-app/s1/tasks/b1.output") {
-		t.Error("refused a task's file in /tmp")
+	if !taskFile("b1", filepath.Join(tempRoot(), user, "-Users-me-app", "s1", "tasks", "b1.output")) {
+		t.Error("refused a task's file in the temp folder")
+	}
+	if runtime.GOOS == "windows" && taskFile("b1", filepath.Join(tempRoot(), "claude-1000", "p", "s1", "tasks", "b1.output")) {
+		t.Error("took a claude-<uid> folder, which Claude doesn't make on Windows, for its own")
 	}
 	if runtime.GOOS == "darwin" && !taskFile("b1", "/private/tmp/"+user+"/-Users-me-app/s1/tasks/b1.output") {
 		t.Error("refused a task's file in /tmp's real path")

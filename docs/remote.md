@@ -45,10 +45,15 @@ To disconnect, choose **Settings › Forget this Mac** on the phone. This remove
 
 The [assistant](assistant.md) appears first when enabled. While a chat waits for you, **Needs you** follows. Tap a chat there to see what it asks and answer. Below, **Recent** lists every other chat, last active first, and **Pinned** lists the pinned ones in the order you set on the computer.
 
-The chat bar names the project and branch under the title. In a chat you can answer prompts and stop a turn with ■.
+The chat bar names the project and branch under the title. In a chat you can answer prompts and stop a turn with ■. When **Stop and send** appears, use **+ › Stop and keep draft** to stop without sending.
+
+The message box uses your browser’s text selection and spelling controls. It shows Markdown as plain text while you type.
 
 Press Return to start a new line. Tap **Send** to send your message. While the agent works, what you write can wait its turn (**Queue**) or interrupt it (**Stop and send**). Tap a queued message to edit it, **Send now** to interrupt with it or × to remove it.
 
+- Tap **+ › Paste** to insert copied text at the cursor, replace a selection or attach a screenshot. Your browser may ask you to confirm. You can also touch and hold the message box for the phone’s own Paste menu.
+- Before the first message, dismiss the keyboard to see the folder and worktree choices below the box.
+- While the keyboard is open, tap **+** to change the model, access or other agent options. They also move there when space is tight.
 - Tap the magnifying glass to find a chat by title, agent, project or path, such as `work/seeds`. It searches the listed chats on the phone, not their messages. **Recent** and **Pinned** each show how many matched.
 - The bar at the bottom shows whether your computer is connected. Tap it for **Settings**, or tap **New chat**.
 - Scroll up for older messages. Tap **↓** for the latest. A chat left scrolled up opens at the same line, or a little off it once the screen's width has changed and the text wraps anew. It opens at the latest instead when it needs you, when that part was rewound, or when it's further up than one request for older messages reaches (about 2,000 items). While the agent needs you it's amber, beside **Waiting for you**. Scrolling keeps the keyboard open. Tap the transcript to dismiss it.

@@ -134,18 +134,16 @@ func commandChat(t *testing.T, follow bool, below ...model.Process) commandFixtu
 }
 
 // taskDir is a folder where Claude writes its tasks' output:
-// <tmp>/claude-<uid>/<project>/<session>/tasks (docs/facts/claude.md),
-// <tmp> being $CLAUDE_CODE_TMPDIR. A test of a background command ends
-// there on Windows, where the folder Claude writes them in isn't known yet: the
-// harness reads only Unix's folder (claude.Harness's taskFile).
+// <tmp>/<user>/<project>/<session>/tasks (docs/facts/claude.md).
 func taskDir(t *testing.T) string {
 	t.Helper()
+	user := "claude-" + strconv.Itoa(os.Getuid())
 	if runtime.GOOS == "windows" {
-		t.Skip("Claude's background commands aren't followed on Windows yet: their folder there isn't known")
+		user = "claude"
 	}
 	tmp := t.TempDir()
 	t.Setenv("CLAUDE_CODE_TMPDIR", tmp)
-	dir := filepath.Join(tmp, "claude-"+strconv.Itoa(os.Getuid()), "-w", "s1", "tasks")
+	dir := filepath.Join(tmp, user, "-w", "s1", "tasks")
 	testcheck.NoErr(t, os.MkdirAll(dir, 0o700))
 	return dir
 }
