@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -598,10 +599,14 @@ func TestPlans(t *testing.T) {
 // Texts of their own (Nushi's note of a branch renamed, then the user's)
 // stay apart.
 func TestFlattenTexts(t *testing.T) {
+	link, mentioned := "file:///a/b.go", "@/a/b.go"
+	if runtime.GOOS == "windows" {
+		link, mentioned = "file:///C:/a/b.go", `@C:\a\b.go`
+	}
 	text, _ := flatten([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "[Nushi] a note."}},
 		{Type: "text", Text: &acp.TextContent{Text: "go on"}},
-		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: "file:///a/b.go", Name: "b.go"}}})
-	if text != "[Nushi] a note.\n\ngo on @/a/b.go" {
+		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: link, Name: "b.go"}}})
+	if text != "[Nushi] a note.\n\ngo on "+mentioned {
 		t.Errorf("flatten = %q", text)
 	}
 }
@@ -616,11 +621,18 @@ func TestFlattenAnImageAlone(t *testing.T) {
 }
 
 // A path with a space is quoted, as Pi's editor does, so it reads as one.
+// On Windows a drive's path and a share's are as the system spells them.
 func TestFlattenQuotesSpacedPaths(t *testing.T) {
+	spaced, plain := "file:///Users/x/Library/Application%20Support/Nushi/uploads/c/r/IMG%201.pdf", "file:///a/b.go"
+	want := `read @"/Users/x/Library/Application Support/Nushi/uploads/c/r/IMG 1.pdf" @/a/b.go`
+	if runtime.GOOS == "windows" {
+		spaced, plain = "file:///C:/Users/x/AppData/Local/Nushi%20Data/uploads/IMG%201.pdf", "file://srv/share/b.go"
+		want = `read @"C:\Users\x\AppData\Local\Nushi Data\uploads\IMG 1.pdf" @\\srv\share\b.go`
+	}
 	text, _ := flatten([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "read"}},
-		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: "file:///Users/x/Library/Application%20Support/Nushi/uploads/c/r/IMG%201.pdf"}},
-		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: "file:///a/b.go"}}})
-	if want := `read @"/Users/x/Library/Application Support/Nushi/uploads/c/r/IMG 1.pdf" @/a/b.go`; text != want {
+		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: spaced}},
+		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: plain}}})
+	if text != want {
 		t.Errorf("flatten = %q, want %q", text, want)
 	}
 }

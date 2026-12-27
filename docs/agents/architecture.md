@@ -72,7 +72,7 @@ Declare native interfaces beside their callers, for example `speller.dart`, `ale
 | Assistant history, schedules and time | `gitstore`, `schedulefile` (`when`), `localzone` (`/etc/localtime` or Windows `time.Local`) |
 | Integrations and formatting | `jiracloud`, `adf`, `githubapi`, `mdwrite`, `mcpserver`, `tools` (ADR 0043), `webpush` |
 | File and launch configuration | `filewatch`, `launchwatch`, `launchfile`, `jsonsettings`, `folderfiles`, `folderlist` |
-| File safety and paths | `atomicfile`, `filelock`, `filesave`, `regularfile`, `realpath`, `openflag` |
+| File safety and paths | `atomicfile`, `filelock`, `filesave`, `regularfile`, `realpath`, `openflag`, `fileurl` (a path's `file:` URL and back) |
 | Processes and resources | `procgroup`, `batchfile`, `procfs` (Linux `/proc`), `footprint`, `sysproxy` |
 | Crash recovery | `proctree` tracks child processes and reads `Record` entries in `processes.json` at startup |
 | Commands and output | `git`, `terminal`, `shellenv`, `ansi`, `tty`, `capped` |
