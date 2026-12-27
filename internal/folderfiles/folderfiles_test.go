@@ -97,6 +97,7 @@ func TestAWalkReadsOnlySoManyBytes(t *testing.T) {
 	sparse := func(path string, size int64) {
 		t.Helper()
 		testcheck.Write(t, path, "")
+		makeSparse(t, path)
 		testcheck.NoErr(t, os.Truncate(path, size))
 	}
 	dir, after := t.TempDir(), t.TempDir()
