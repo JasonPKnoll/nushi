@@ -12,7 +12,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('the browser measures the same letters as the message box '
+    testWidgets('the phone render uses the message box font '
         'at scale $scale', (tester) async {
       final (phone, _) = await openFern(tester, scale: scale);
       await write(tester, 'The seeds have sprouted. Water the leaves.');

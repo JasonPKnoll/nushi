@@ -159,7 +159,8 @@ class ChatScreen extends StatelessWidget {
                     daemon: daemon,
                     folder: !assistant,
                     room: room,
-                    onPaste: (field) => pasteInto(chat, field),
+                    onPaste: (context, focus) =>
+                        pasteInto(chat, context, focus),
                   ),
                 ),
               ),

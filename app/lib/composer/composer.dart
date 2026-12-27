@@ -111,7 +111,7 @@ class Composer extends StatefulWidget {
   final double? room;
 
   /// Paste from the phone’s + menu, with the browser’s permission.
-  final Future<void> Function(EditableTextState)? onPaste;
+  final Future<void> Function(BuildContext, FocusNode)? onPaste;
 
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
@@ -283,15 +283,19 @@ class _ComposerState extends State<Composer> {
       _esc = Timer(escEscWithin, () {});
       return KeyEventResult.ignored; // and goes on: it stops a turn
     }
-    if (codeBoxKey(e, _text, field: _editable) case final r?) {
-      return r;
+    // The browser inserts a newline itself, as part of its undo history.
+    final browser = kIsWeb && touch;
+    if (!browser) {
+      if (codeBoxKey(e, _text, field: _editable) case final r?) {
+        return r;
+      }
+      final enter = enterKey(
+        e,
+        _text,
+        touch ? null : () => unawaited(_send(now: sendNowHeld())),
+      );
+      if (enter == KeyEventResult.handled) return enter;
     }
-    final enter = enterKey(
-      e,
-      _text,
-      touch ? null : () => unawaited(_send(now: sendNowHeld())),
-    );
-    if (enter == KeyEventResult.handled) return enter;
     if (attachKey.accepts(e, HardwareKeyboard.instance)) {
       unawaited(_attach());
       return KeyEventResult.handled;
@@ -312,7 +316,9 @@ class _ComposerState extends State<Composer> {
       unawaited(_recall());
       return KeyEventResult.handled;
     }
-    return KeyEventResult.ignored;
+    return browser
+        ? KeyEventResult.skipRemainingHandlers
+        : KeyEventResult.ignored;
   }
 
   EditableTextState? _editable() =>
@@ -612,9 +618,7 @@ class _ComposerState extends State<Composer> {
                   ? null
                   : () async {
                       if (_locked) return;
-                      if (_editable() case final field?) {
-                        await widget.onPaste!(field);
-                      }
+                      await widget.onPaste!(context, _focus);
                     },
               onStop: stopInMenu
                   ? () => stopTurn(context, chat, widget.daemon)

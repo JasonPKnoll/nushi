@@ -47,6 +47,8 @@ The [assistant](assistant.md) appears first when enabled. While a chat waits for
 
 The chat bar names the project and branch under the title. In a chat you can answer prompts and stop a turn with ■. When **Stop and send** appears, use **+ › Stop and keep draft** to stop without sending.
 
+The message box uses your browser’s text selection and spelling controls. It shows Markdown as plain text while you type.
+
 Press Return to start a new line. Tap **Send** to send your message. While the agent works, what you write can wait its turn (**Queue**) or interrupt it (**Stop and send**). Tap a queued message to edit it, **Send now** to interrupt with it or × to remove it.
 
 - Tap **+ › Paste** to insert copied text at the cursor, replace a selection or attach a screenshot. Your browser may ask you to confirm. You can also touch and hold the message box for the phone’s own Paste menu.

@@ -55,7 +55,7 @@ void main() {
     tester,
   ) async {
     final (phone, fake) = await openFern(tester);
-    clipboardCopies(tester, pasted: 'Blue\nflowers');
+    clipboardCopies(tester, pasted: 'Blue\r\nflowers');
     await _open(tester);
     await tester.tap(find.text('Paste'));
     await settled(tester);
