@@ -10,7 +10,8 @@ import 'package:nushi/settings/settings.dart';
 /// What posts notifications and badges the app's icon (ADR 0097): on the
 /// Mac, its Notification Center and Dock (`alerts_macos.dart`); on Linux,
 /// the desktop's notification service and launcher (`alerts_linux.dart`,
-/// ADR 0104); on Windows, none yet (`alerts_windows.dart`).
+/// ADR 0104); on Windows, toasts the runner shows and the taskbar
+/// button's overlay (`alerts_windows.dart`, ADR 0178).
 abstract interface class AlertCenter {
   /// Posts a notification named [id] (one posted with the same id takes
   /// the place of the one before) for chat [chat], with [title] over
@@ -22,6 +23,10 @@ abstract interface class AlertCenter {
     required String body,
     required bool sound,
   });
+
+  /// The ids still shown from this or an earlier run, where the system
+  /// can list them.
+  Future<List<String>> delivered();
 
   /// Takes back the notifications named [ids].
   Future<void> withdraw(List<String> ids);
@@ -143,12 +148,15 @@ class ChatAlerts {
   // waiting since, after which its end takes the notification back.
   final _needs = <String, bool>{};
   String? _badgeShown;
+  bool _askedHistory = false;
+  bool _disposed = false;
 
   /// The chat a click asked for before the daemon listed its chats (a
   /// notification left from before launched Nushi): it opens once listed.
   String? _opening;
 
   void dispose() {
+    _disposed = true;
     daemon
       ..onEvent = null
       ..removeListener(_changed);
@@ -265,6 +273,10 @@ class ChatAlerts {
   /// The daemon changed (a chat picked, listed, gone): the badge, and the
   /// shown chat's notifications cleared, and a gone chat's.
   void _changed() {
+    if (!_askedHistory && daemon.chatsListed) {
+      _askedHistory = true;
+      _restore().ignore();
+    }
     if (_opening case final id? when daemon.chatsListed) {
       _opening = null;
       if (daemon.chatOf(id) != null) daemon.select(id);
@@ -272,6 +284,25 @@ class ChatAlerts {
     _badge();
     _clearShown();
     _clearGone();
+  }
+
+  /// The system can keep notifications after Nushi quits. Once the first
+  /// list says which chats exist and which still need you, track those
+  /// notifications as if this run posted them. Leave pairing alerts alone.
+  Future<void> _restore() async {
+    final ids = await center.delivered();
+    if (_disposed || ids.isEmpty) return;
+    for (final id in ids) {
+      switch (id.split('/')) {
+        case [final chat, 'ended']:
+          _posted.add(chat);
+        case [final chat, 'permission' || 'question']:
+          _posted.add(chat);
+          // A fresh prompt can still be waiting for its first status.
+          if (daemon.chatOf(chat) != null) _needs[chat] ??= true;
+      }
+    }
+    _changed();
   }
 
   /// Takes a gone chat's notifications off the Notification Center (a

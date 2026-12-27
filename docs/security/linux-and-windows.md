@@ -322,9 +322,26 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Writes:** The app stores `app.json`, `app.log` and `themes/` in the daemon's data folder (`%LOCALAPPDATA%\Nushi` or `NUSHI_DATA`).
 - **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`.
   - It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
+  - `nushi.exe -login` starts only that `nushid.exe`, detached and with no window, then exits (ADR 0180, for Start at login). The daemon gets the session's environment as Windows gives it, as Linux's autostart entry does.
 - **Limits:** The app stops the daemon only through its stop event. The daemon creates `Local\nushid-<pid>-stop` in the session namespace with the default DACL (your processes only). It ignores a preexisting event.
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+
+### Start at login on Windows
+
+Start at login adds an entry to your Run key, which Windows runs as you each time you log in. Anything running as you can change it or the program it names.
+
+- **Writes:** Start at login sets `Nushi daemon` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` to `"<folder>\nushi.exe" -login`, the app's own path quoted whole, and deletes it when turned off.
+  - The app writes or deletes it at startup and when `startup.startAtLogin` changes. As on Mac and Linux, a deletion by hand since the last check updates the setting.
+  - It only replaces or deletes a command with `-login` alone that names this executable (even if renamed) or another `nushi.exe`. It leaves other values alone.
+  - The entire quoted command must fit [Windows’ 260-character limit](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys). The switch reports a path that’s too long or a name already in use.
+  - An entry naming another copy's `nushi.exe` that's still there counts as on, and keeps starting that copy at login until you turn the switch off, or off and on in the copy you want.
+- **Reads:** It reads the same name under `Explorer\StartupApproved\Run`, where Startup apps keeps an entry turned off, and never writes there.
+- **Runs:** At login, `nushi.exe -login` starts only the `nushid.exe` in its own folder, never from `PATH`. See [How the Windows app starts and stops the daemon](#how-the-windows-app-starts-and-stops-the-daemon).
+  - Open Startup apps runs `explorer.exe ms-settings:startupapps` from `%SystemRoot%`.
+- **Not covered:** A copy of Nushi in a folder another account can write lets that account choose what runs at your login.
+  - Deleting the app leaves the value, as no uninstaller removes it yet: Windows tries it at each login, and a `nushi.exe` put at that path later runs then. Turn Start at login off before you delete the app.
+- **See:** [ADR 0180](../adr/0180-start-at-login-on-windows-is-a-run-key-value.md).
 
 ### Programs and pages the Windows app opens
 
@@ -367,7 +384,43 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Limits:** Menus keep only possible font family names.
 - **See:** [ADR 0114](../adr/0114-app-and-code-fonts.md), [ADR 0125](../adr/0125-the-app-runs-on-windows.md).
 
+### The Windows app's AppUserModelID
+
+- **Writes:** At every start, the runner sets `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`. `IconUri` names `app_icon.png` beside `nushi.exe`.
+  - With `NUSHI_DATA` set, the id is `com.nushihq.Nushi.data` and 16 hex digits of the folder's FNV-1a hash.
+- **Limits:** The id is set on the process before its window exists.
+- **Not covered:** Any program of yours can change these values, so toasts could show another name or icon. They stay after Nushi is removed unless its uninstaller deletes them.
+  - Any program of yours can also show toasts under this id, with Nushi's name and icon and with content Nushi's own never carry: images, buttons, or a link to open. Windows ties the id to no signature, as the Mac ties notifications to the signed app.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/app_identity.cpp`.
+
+### Notifications on Windows
+
+- **Reads:** After the first chat list, the runner reads toast tags and groups for Nushi's AppUserModelID. Only tags go to the app.
+- **Sends:** The runner hands each toast to Windows in-process through `Windows.UI.Notifications`. As on the Mac, the title names the agent and event. The body holds the chat's title and any failure.
+- **Limits:** The app writes the toast's XML and escapes every text, so agent text can't add images, buttons, sounds or another launch.
+  - It leaves out control characters, caps the title at 200 characters and the body at 600.
+  - A retained chat tag can clear an old notification. It cannot open a chat or answer a prompt.
+  - Open Notifications… starts Explorer with `ms-settings:notifications`.
+- **Not covered:** Windows keeps toasts in the notification centre, and may show them on the lock screen if your settings allow it.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/alerts.cpp`, `app/lib/alerts/toast_xml.dart`.
+
+### Clicks on Windows toasts
+
+- **Writes:** At every start, the runner sets `CustomActivator` under the app's [AppUserModelID](#the-windows-apps-appusermodelid) key. For the installed id, it also sets this key's default to the quoted path of `nushi.exe`.
+
+  ```
+  HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}\LocalServer32
+  ```
+
+- **Runs:** On a click while Nushi isn't running, Windows starts that `nushi.exe` through COM. A `NUSHI_DATA` run registers no `LocalServer32`, so nothing starts.
+  - COM adds `-Embedding` to the command line, which the app ignores. The working folder is the one COM chooses, not `nushi.exe`'s, and the daemon the app starts inherits it.
+- **Limits:** The class only takes a toast's `launch`, a chat's id. It opens that chat or Settings › Remote access and brings the window up. Arguments over 256 characters are dropped.
+  - Nushi registers the class only while it runs.
+- **Not covered:** Any program of yours can send the class a click, or point `LocalServer32` at another program for Windows to start on a click.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/toast_clicks.cpp`, `app/windows/runner/app_identity.cpp`.
+
 ### Not on Windows yet
 
-- **Limits:** Notifications and Start at login have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
-- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+- **Limits:** For differences between Mac and Windows previews, see [Web views](web-views.md#pages-on-windows-no-cookies).
+  - Browser tabs show in the app but have no Find in a page, and a site's page in one can still open a WebSocket to the local network, among the block's gaps ([Web views](web-views.md#browser-tabs-on-windows-the-local-network-block)).
+- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0176](../adr/0176-browser-tabs-in-webview2.md).

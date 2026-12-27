@@ -26,6 +26,10 @@ class MacAlertCenter implements AlertCenter {
   });
 
   @override
+  Future<List<String>> delivered() async =>
+      await alertsChannel.invokeListMethod<String>('delivered') ?? const [];
+
+  @override
   Future<void> withdraw(List<String> ids) =>
       alertsChannel.invokeMethod<Object?>('withdraw', ids);
 

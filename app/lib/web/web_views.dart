@@ -11,11 +11,10 @@ import 'package:url_launcher/url_launcher.dart';
 /// 0094, 0097): on the Mac, WKWebViews and the Swift side
 /// (`web_views_macos.dart`); on Linux, none, a page's placeholder that
 /// opens it in the default browser (`outside_page.dart`, ADR 0104); on
-/// Windows, WebView2s for a file's preview and a diagram, a browser tab
-/// the placeholder (`web_views_windows.dart`, ADR 0134).
+/// Windows, WebView2s (`web_views_windows.dart`, ADR 0134, 0176).
 abstract interface class WebViews {
-  /// Whether pages show in the app's own web views: on the Mac; on Linux
-  /// and Windows they open in the default browser (ADR 0104).
+  /// Whether pages show in the app's own web views: on the Mac and
+  /// Windows; on Linux they open in the default browser (ADR 0104).
   bool get embedded;
 
   /// A web view for a file's preview.

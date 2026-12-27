@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/daemon/login_item.dart';
 import 'package:nushi/daemon/login_item_linux.dart';
+import 'package:nushi/daemon/login_item_sync.dart';
 import 'package:nushi/native/file_mode_linux.dart';
 import 'package:nushi/native/native.dart';
+import 'package:nushi/settings/settings.dart' show startAtLogin;
 
 import 'fake_app_install.dart';
 import 'harness.dart';
@@ -85,6 +87,13 @@ X-GNOME-Autostart-enabled=true
     );
     expect(await odd.set(on: true), LoginItemState.off);
     expect(odd.file.existsSync(), isFalse);
+    native.loginItem = odd;
+    await loginItemSync.look();
+    await expectLater(
+      loginItemSync.set(on: true),
+      throwsA(isA<LoginItemRefused>()),
+    );
+    expect(startAtLogin.value, isFalse);
   });
 
   test('without a packaged daemon, on writes nothing', () async {

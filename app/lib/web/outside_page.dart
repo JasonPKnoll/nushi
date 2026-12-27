@@ -13,7 +13,8 @@ import 'package:nushi/web/web_find.dart';
 import 'package:nushi/web/web_page.dart';
 import 'package:nushi/web/web_views.dart';
 
-// Pages where the app has no web view of its own (Linux, ADR 0104): a file's
+// Pages where the app has no web view of its own (Linux, ADR 0104; Windows
+// without the WebView2 runtime, ADR 0134): a file's
 // preview and a browser tab each show a placeholder in the page's place,
 // whose button opens the page in the default browser. Only the user's click
 // opens it: what the agent shows (ADR 0068) and the Servers menu put a
@@ -131,7 +132,7 @@ class OutsideTab implements BrowserHost {
 }
 
 /// The web views of a platform whose browser tabs open outside (Linux's,
-/// and Windows's until it has its own, ADR 0134): not embedded, so a link
+/// ADR 0104): not embedded, so a link
 /// opens outside too, each tab an [OutsideTab], no web view to take
 /// presses or keep data. It declares `implements`, not `on`: a platform's
 /// class mixes it in beside its own [WebViews].

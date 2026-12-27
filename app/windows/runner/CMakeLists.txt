@@ -7,9 +7,23 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "alerts.cpp"
+  "app_identity.cpp"
+  "browser_requests.cpp"
+  "browser_rules.cpp"
+  "browser_tab.cpp"
+  "browser_tab_calls.cpp"
+  "browser_tab_limits.cpp"
+  "file_stream.cpp"
   "flutter_window.cpp"
+  "login_start.cpp"
   "main.cpp"
+  "taskbar_badge.cpp"
+  "toast_clicks.cpp"
+  "toasts.cpp"
   "utils.cpp"
+  "web_files.cpp"
+  "web_presses.cpp"
   "web_views.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -35,6 +49,8 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# The Windows Runtime's activation, for toasts (ADR 0178).
+target_link_libraries(${BINARY_NAME} PRIVATE "runtimeobject.lib")
 
 # WebView2's SDK (ADR 0134): its headers and static loader, from NuGet's
 # package of the version pinned here, checked by its SHA-256 before it's
