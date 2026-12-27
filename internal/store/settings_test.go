@@ -77,8 +77,8 @@ func TestSettingsKept(t *testing.T) {
 	if !s.DebugLog() {
 		t.Error("read settings.json again")
 	}
-	if os.Geteuid() == 0 {
-		t.Skip("root writes in a folder whatever its mode")
+	if os.Geteuid() == 0 || !testcheck.ModeBits {
+		t.Skip("root writes in a folder whatever its mode, and Windows whatever its read-only attribute")
 	}
 	testcheck.NoErr(t, os.Chmod(dir, 0o500)) // its new file can't be made
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
@@ -113,8 +113,8 @@ func TestAFileThatCantBeReadIsntWritten(t *testing.T) {
 // the defaults and refuses a change, but isn't kept so: once it reads, its
 // values are seen with no restart.
 func TestSettingsThatCantBeReadArentKept(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root reads a file whatever its mode")
+	if os.Geteuid() == 0 || !testcheck.ModeBits {
+		t.Skip("root reads a file whatever its mode, and Windows whatever its read-only attribute")
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")

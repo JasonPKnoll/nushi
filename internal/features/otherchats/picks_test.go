@@ -21,15 +21,15 @@ func TestChatNewTakesATitleAModelAndAnEffort(t *testing.T) {
 	f.on = model.ChatStarted{Model: "opus", Effort: "high"}
 	text, err := callAs(t, s, caller, newTool, `{"text":"Make the labels.","title":" Rye labels ","model":" Opus ","effort":"High"}`)
 	testcheck.NoErr(t, err)
-	if text != `{"id":"newchat","project":"/work/shop","agent":"Claude","model":"opus","effort":"high","state":"working"}` {
+	if text != `{"id":"newchat","project":`+jsonAbs("/work/shop")+`,"agent":"Claude","model":"opus","effort":"high","state":"working"}` {
 		t.Errorf("answer %s", text)
 	}
-	if want := (model.ChatStart{Agent: "claude", Folder: "/work/shop", StartedBy: "caller", Title: "Rye labels", Model: "Opus", Effort: "High"}); f.asked != want {
+	if want := (model.ChatStart{Agent: "claude", Folder: testcheck.Abs("/work/shop"), StartedBy: "caller", Title: "Rye labels", Model: "Opus", Effort: "High"}); f.asked != want {
 		t.Errorf("asked for %+v", f.asked)
 	}
 	_, err = callAs(t, s, caller, newTool, `{"text":"Make the labels."}`)
 	testcheck.NoErr(t, err)
-	if want := (model.ChatStart{Agent: "claude", Folder: "/work/shop", StartedBy: "caller"}); f.asked != want {
+	if want := (model.ChatStart{Agent: "claude", Folder: testcheck.Abs("/work/shop"), StartedBy: "caller"}); f.asked != want {
 		t.Errorf("without them, asked for %+v", f.asked)
 	}
 }

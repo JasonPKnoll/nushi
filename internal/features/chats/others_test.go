@@ -3,7 +3,6 @@ package chats
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // messagesAndCalls is what chat_read wants of a transcript.
@@ -91,8 +89,7 @@ func TestTranscriptOfAChatNotOpenedReopensNothing(t *testing.T) {
 func TestTranscriptOfALongCopyPicksWhatIsRead(t *testing.T) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	copies := &pickCounter{Copies: store}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}}, Options{Scratch: t.TempDir(), Copies: copies})
 	t.Cleanup(svc.Close)

@@ -28,7 +28,7 @@ func checked(rs []root) []testcheck.Root {
 // isn't.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("FREEHAND_HOME", "")
 	top := filepath.Join(home, "code", "repo")
 	deeper := filepath.Join(top, "sub")
@@ -57,7 +57,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			t.Setenv("FREEHAND_HOME", c.moved)
 			projects := `{"projects": {}}`
 			if c.trusted {
-				projects = `{"projects": {"` + top + `": "trusted"}}`
+				projects = `{"projects": {"` + testcheck.InJSON(top) + `": "trusted"}}`
 			}
 			testcheck.Write(t, filepath.Join(freehand.Home(), "config.json"), projects)
 			got := about(c.folder, freehand.Trusts(c.folder))
@@ -76,7 +76,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // Freehand reads it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("FREEHAND_HOME", "")
 	folder := filepath.Join(home, "notes")
 	testcheck.Link(t, t.TempDir(), filepath.Join(folder, ".freehand", "skills"))

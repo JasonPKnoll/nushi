@@ -195,6 +195,8 @@ The scope tests used Claude Code 2.1.309–2.1.312 in October 2026. Server statu
 | Local | `projects[<project>].mcpServers` in the same file. Worktrees use the main checkout. |
 | Project | `.mcp.json` in the working directory or an ancestor |
 
+On Windows, Claude Code 2.1.317 spelled each `projects` key with forward slashes (`C:/work/app`), for trust (`hasTrustDialogAccepted`) and local servers alike. `claude.ConfigKey` gives a project's key in that form.
+
 `claude mcp list` starts servers. Stored configurations and `claude mcp get` can expose environment and header values. A chat loads its servers at startup or reload. A project server marked Pending approval in the CLI connected in a headless test without a separate approval prompt.
 
 - `enabledMcpjsonServers` in local settings needed terminal trust. `disabledMcpjsonServers` excludes project-file servers. `deniedMcpServers` applies across scopes. `disableClaudeAiConnectors` covers all connectors.

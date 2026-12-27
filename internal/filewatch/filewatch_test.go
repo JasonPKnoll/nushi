@@ -15,7 +15,7 @@ import (
 
 func TestPlaceTakesAnyFile(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	folder, wt := filepath.Join(home, "repo", "bakery"), filepath.Join(home, "wt")
 	roots := []string{folder, wt}
 	for path, want := range map[string]string{

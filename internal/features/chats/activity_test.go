@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -43,8 +42,7 @@ func newActivityFixture(t *testing.T) *activityFixture {
 	t.Helper()
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	f := &activityFixture{store: store, copies: &readCounter{Copies: store}, sessions: &memSessions{}, agent: agent}
 	f.svc = newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}},
 		Options{Scratch: t.TempDir(), Copies: &headsFailing{Copies: f.copies, chat: "unreadable"}, Sessions: f.sessions})

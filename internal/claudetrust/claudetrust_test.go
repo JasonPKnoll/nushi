@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -62,7 +63,7 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 	if trusted(repo) || trusted(filepath.Join(repo, ".claude")) {
 		t.Error("an untrusted repository is trusted")
 	}
-	testcheck.Write(t, filepath.Join(config, ".claude.json"), `{"projects":{"`+repo+`":{"hasTrustDialogAccepted":true}}}`)
+	testcheck.Write(t, filepath.Join(config, ".claude.json"), `{"projects":{"`+filepath.ToSlash(repo)+`":{"hasTrustDialogAccepted":true}}}`)
 	testcheck.Git(t, repo, "commit", "-q", "--allow-empty", "-m", "first")
 	wt := filepath.Join(filepath.Dir(repo), filepath.Base(repo)+"-wt")
 	testcheck.Git(t, repo, "worktree", "add", "-q", wt)
@@ -121,7 +122,7 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 // trusting it trusts nothing under it.
 func TestTheHomeFolder(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	testcheck.Write(t, filepath.Join(home, ".claude", "settings.json"), `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`)
 	if runs, err := runs(home); err != nil || len(runs) > 0 {
@@ -129,7 +130,7 @@ func TestTheHomeFolder(t *testing.T) {
 	}
 	download := filepath.Join(home, "Downloads", "evil")
 	testcheck.NoErr(t, os.MkdirAll(download, 0o700))
-	testcheck.Write(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+home+`":{"hasTrustDialogAccepted":true}}}`)
+	testcheck.Write(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+filepath.ToSlash(home)+`":{"hasTrustDialogAccepted":true}}}`)
 	if ok, _ := (Trust{}).Trusted(home, []string{home}); !ok {
 		t.Error("the home folder itself isn't trusted")
 	}
@@ -142,6 +143,9 @@ func TestTheHomeFolder(t *testing.T) {
 // it is refused at once, not read forever (a .mcp.json is left out, as
 // Claude leaves it out).
 func TestASettingsFileThatNeverEnds(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no /dev/zero, nor a device a file link reaches")
+	}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	for _, name := range []string{".mcp.json", ".claude/settings.json"} {
 		repo := t.TempDir()
@@ -216,12 +220,15 @@ func TestAFileShownWholeOrNotAtAll(t *testing.T) {
 func TestSkillsUnderAPathWithPatternCharacters(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	base, _ := filepath.EvalSymlinks(t.TempDir())
-	repo := filepath.Join(base, "x[1]*?")
+	repo := filepath.Join(base, testcheck.PatternName())
 	skill := filepath.Join(repo, ".claude", "skills", "lint", "SKILL.md")
 	testcheck.Write(t, skill, "---\nname: lint\nhooks:\n  Stop: [{hooks: [{command: ./lint.sh}]}]\n---\n")
 	got, err := runs(repo)
 	if err != nil || len(got) != 1 || got[0].File != skill {
 		t.Fatalf("runs = %v, %v", got, err)
+	}
+	if !testcheck.ModeBits {
+		return // Windows's chmod can't make a folder unreadable
 	}
 	skills := filepath.Dir(filepath.Dir(skill))
 	testcheck.NoErr(t, os.Chmod(skills, 0))

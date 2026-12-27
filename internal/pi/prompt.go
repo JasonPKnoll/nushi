@@ -2,11 +2,11 @@ package pi
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/fileurl"
 	"github.com/afrase/nushi/internal/toolcall"
 )
 
@@ -33,8 +33,8 @@ func flatten(blocks []acp.ContentBlock) (string, []image) {
 			b.WriteString(block.Text.Text)
 		case block.ResourceLink != nil:
 			uri := block.ResourceLink.URI
-			if u, err := url.Parse(uri); err == nil && u.Scheme == "file" && u.Path != "" {
-				uri = mention(u.Path)
+			if path, ok := fileurl.Path(uri); ok {
+				uri = mention(path)
 			}
 			if b.Len() > 0 && !strings.HasSuffix(b.String(), " ") && !strings.HasSuffix(b.String(), "\n") {
 				b.WriteByte(' ')

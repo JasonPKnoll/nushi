@@ -54,7 +54,7 @@ func TestTheNearestSettingsShowWhole(t *testing.T) {
 // takes nothing from them (the same walk, ante.ProjectSettings).
 func TestYourOtherAnteFolderIsNoProjects(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("ANTE_HOME", filepath.Join(home, "ante-home"))
 	app := filepath.Join(home, "code", "app")
 	testcheck.NoErr(t, os.MkdirAll(app, 0o700))

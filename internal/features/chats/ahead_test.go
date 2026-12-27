@@ -3,7 +3,6 @@ package chats
 import (
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -45,9 +44,7 @@ func newAhead(t *testing.T, on bool, recs []model.ChatRecord) *aheadFixture {
 	f := &aheadFixture{agent: &fakeAgent{history: slices.Clone(aheadHistory)}, ev: &events{}, meter: &fakeMeter{}, on: &atomic.Bool{}, gone: map[string]bool{}}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &f.agent.session))
 	f.on.Store(on)
-	var err error
-	f.store, err = transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	f.store = newCopies(t)
 	for i := range recs {
 		r := &recs[i]
 		r.SessionID, r.HasMessages = "s-"+r.ID, true
@@ -155,8 +152,7 @@ func TestCopyAheadMakesTheCopyAReopenWould(t *testing.T) {
 
 		// The same chat reopened as when shown, on a service whose
 		// agent doesn't expire sessions (no pass).
-		store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-		testcheck.NoErr(t, err)
+		store := newCopies(t)
 		replayer := &fakeAgent{history: slices.Clone(aheadHistory)}
 		testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &replayer.session))
 		rec.Done = false

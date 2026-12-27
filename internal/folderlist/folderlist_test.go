@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -267,6 +268,9 @@ func TestDotFolderKeepsItsPath(t *testing.T) {
 // A name git would read as pathspec magic (":!x") doesn't stop git saying
 // what the rest of its folder ignores.
 func TestPathspecMagicNamesDontHideIgnores(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses a : in a file's name, so no name there is pathspec magic")
+	}
 	root := t.TempDir()
 	testcheck.Git(t, root, "init", "-q")
 	testcheck.Write(t, filepath.Join(root, ".gitignore"), "*.log\n:(exclude)*\n")

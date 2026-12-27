@@ -181,16 +181,14 @@ On Mac, `orb create arch nushi-linux` creates an OrbStack machine. Copy the file
 
 ### Windows
 
-For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). The full suite assumes Unix paths, permissions and signals. The Windows job builds the daemon and runs these tests.
+For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). Much of the rest of the suite still assumes Unix: fake agent CLIs written as shell scripts, Unix sample paths and modes (issue #56). The Windows job builds the daemon and runs these tests.
 
 - `GOOS=windows CGO_ENABLED=0 go build ./...`
 - `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave ./internal/claude`
+- `go test ./internal/transcripts ./internal/daemon ./internal/anteskills ./internal/antetrust ./internal/ompskills ./internal/filewatch ./internal/atomicfile ./internal/jsonsettings ./internal/store ./internal/skillfile ./internal/realpath ./internal/model ./internal/launchfile ./internal/opencode ./internal/relayupdate ./internal/features/mcp ./internal/features/skills ./internal/features/trust ./internal/features/terminals ./internal/features/otherchats ./internal/features/remote ./internal/features/servers ./tools/check ./tools/design-check ./internal/freehandmcp ./internal/omptrust ./internal/antigravitytrust ./internal/opencodetrust ./internal/antigravityskills ./internal/codexskills ./internal/claudetrust ./internal/codextrust ./internal/knownagents ./internal/folderlist ./internal/omp ./cmd/nushid ./internal/freehandskills ./internal/piskills ./internal/folderfiles ./internal/fileurl`
 - `go test -run '^TestPipe|TestBareOnWindows|TestExitCodeOnWindows' ./internal/agentproc`
 - `go test -run TestLookPathAlsoTakesExtensions ./internal/features/agents`
 - `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
-- `go test -run TestReadCountsLinks ./internal/filewatch`
-- `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile`
-- `go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid`
 
 `NUSHI_KEYCHAIN_TEST=1` runs a live Credential Manager test and removes its item afterward. Use `go build -o bin/nushid.exe ./cmd/nushid` for a standalone daemon. Keep `NUSHI_DATA` short. The `nushid.sock` socket serves HTTP/2 without TLS. Neither Windows curl nor Git for Windows curl supports this combination. Use Go with `http.Protocols` configured for unencrypted HTTP/2 and a `unix` dialer.
 

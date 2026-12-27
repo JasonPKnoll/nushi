@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -216,11 +217,17 @@ func TestASessionThroughTheBridge(t *testing.T) {
 	}
 }
 
+// A file's link is its `@path`, the path as the system spells it (on
+// Windows a drive's, with backslashes), its spaces escaped.
 func TestFlatten(t *testing.T) {
+	link, mentioned := "file:///a%20b/c.go", `@/a\ b/c.go`
+	if runtime.GOOS == "windows" {
+		link, mentioned = "file:///C:/a%20b/c.go", `@C:\a\ b\c.go`
+	}
 	got, _, err := flatten([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "look at"}},
-		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: "file:///a%20b/c.go", Name: "c.go"}},
+		{Type: "resource_link", ResourceLink: &acp.ResourceLink{URI: link, Name: "c.go"}},
 		{Type: "text", Text: &acp.TextContent{Text: "please"}}}, nil, contextUse{})
-	if err != nil || got != `look at @/a\ b/c.go please` {
+	if err != nil || got != "look at "+mentioned+" please" {
 		t.Errorf("flatten = %q, %v", got, err)
 	}
 	got, _, err = flatten([]acp.ContentBlock{{Type: "text", Text: &acp.TextContent{Text: "[Nushi] a note."}},

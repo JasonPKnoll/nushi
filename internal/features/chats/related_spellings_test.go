@@ -65,7 +65,7 @@ func TestRelatedOwnFromTheRepositorysTop(t *testing.T) {
 func TestRelatedOwnWithTheHomeFolder(t *testing.T) {
 	repo, folder, f := linkedRepo(t)
 	home := filepath.Dir(repo)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	made := filepath.Join(repo, ".worktrees", "tidy-feed")
 	other := filepath.Join(repo, ".worktrees", "other-feed")
 	f.worktreeAt(made, "tidy-feed")

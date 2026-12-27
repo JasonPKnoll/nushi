@@ -15,7 +15,7 @@ import (
 func TestProjectSettings(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	anteHome := filepath.Join(home, "ante-home")
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("ANTE_HOME", anteHome)
 	app := filepath.Join(home, "code", "app")
 	testcheck.NoErr(t, os.MkdirAll(app, 0o700))

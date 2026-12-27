@@ -68,11 +68,12 @@ func (Claude) Read(folder string) (out []model.MCPServer, unread []Unread, err e
 	}
 	out = add(nil, cfg.MCPServers, "user", file)
 	key := claude.Project(folder)
-	out = add(out, cfg.Projects[key].MCPServers, "local", key)
+	project := cfg.Projects[claude.ConfigKey(key)]
+	out = add(out, project.MCPServers, "local", key)
 	for i := range out {
-		out[i].Off = slices.Contains(cfg.Projects[key].TurnedOff, out[i].Name)
+		out[i].Off = slices.Contains(project.TurnedOff, out[i].Name)
 	}
-	off, approved := rejected(folder, key, cfg.Projects[key].Disabled)
+	off, approved := rejected(folder, key, project.Disabled)
 	seen := map[string]bool{}
 	for dir := folder; ; dir = filepath.Dir(dir) {
 		path := filepath.Join(dir, ".mcp.json")

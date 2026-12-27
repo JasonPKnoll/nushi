@@ -560,13 +560,13 @@ jobs:
     # The Windows-only tests run on Windows itself (ADR 0124): the processes' job objects and handles, the data
     # folder's DACL, the app's stop event (ADR 0134), batch-file shims, locks, logs, the shell's environment,
     # Claude's history, the keychain (Credential Manager), proxies (WinHTTP's) and a file viewer's save there; every
-    # package's tests build there too, but the rest assume Unix. The daemon is built as the app runs it.
-    # Unmeasured yet: 20 until it has run.
+    # package's tests build there too, and those whose tests pass there run (#56); the rest still assume Unix. The
+    # daemon is built as the app runs it. Unmeasured yet: 30 until it has run, for the forty packages that joined.
     name: Go on Windows
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # gofmt and the tests' fixtures want the files as committed, not with CRLF line ends.
       - run: git config --global core.autocrlf false
@@ -591,12 +591,10 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave ./internal/claude
+          go test ./internal/transcripts ./internal/daemon ./internal/anteskills ./internal/antetrust ./internal/ompskills ./internal/filewatch ./internal/atomicfile ./internal/jsonsettings ./internal/store ./internal/skillfile ./internal/realpath ./internal/model ./internal/launchfile ./internal/opencode ./internal/relayupdate ./internal/features/mcp ./internal/features/skills ./internal/features/trust ./internal/features/terminals ./internal/features/otherchats ./internal/features/remote ./internal/features/servers ./tools/check ./tools/design-check ./internal/freehandmcp ./internal/omptrust ./internal/antigravitytrust ./internal/opencodetrust ./internal/antigravityskills ./internal/codexskills ./internal/claudetrust ./internal/codextrust ./internal/knownagents ./internal/folderlist ./internal/omp ./cmd/nushid ./internal/freehandskills ./internal/piskills ./internal/folderfiles ./internal/fileurl
           go test -run '^TestPipe|TestBareOnWindows|TestExitCodeOnWindows' ./internal/agentproc
           go test -run 'TestLookPathAlsoTakesExtensions' ./internal/features/agents
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
-          go test -run TestReadCountsLinks ./internal/filewatch
-          go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
-          go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
 
   # The Windows app built (ADR 0125): CI's one compile of its C++ runner (WebView2's host, ADR 0134), whose first
   # build fetches WebView2's pinned SDK. Of the app, only the registry's test runs here. Unmeasured yet: 30, as the

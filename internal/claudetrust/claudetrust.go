@@ -60,7 +60,9 @@ func (Trust) Trusted(folder string, also []string) (bool, error) {
 	if err := jsonsettings.Read(claude.ConfigFile(), &cfg); err != nil {
 		return false, err
 	}
-	ok := func(dir string) bool { return cfg.Projects[dir].Accepted || slices.Contains(also, dir) }
+	ok := func(dir string) bool {
+		return cfg.Projects[claude.ConfigKey(dir)].Accepted || slices.Contains(also, dir)
+	}
 	folder = realpath.Of(folder)
 	top, key := git.TrustRoot(folder)
 	if ok(key) {

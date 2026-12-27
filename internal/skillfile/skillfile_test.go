@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -72,6 +73,9 @@ func TestRootsAndList(t *testing.T) {
 // what it points at; a project's skill goes through a folder of Nushi's
 // in its repository, and a project root that is a link is refused.
 func TestTrash(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Trash on Windows yet (TrashProgram is none there), and the fake one is a shell script")
+	}
 	top, _ := filepath.EvalSymlinks(t.TempDir())
 	if err := os.MkdirAll(filepath.Join(top, ".git"), 0o700); err != nil {
 		t.Fatal(err)

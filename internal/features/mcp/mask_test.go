@@ -71,7 +71,7 @@ func TestTheMaskIsNeverSaved(t *testing.T) {
 		`{"url":"https://rain.test/mcp","oauth":{"clientId":"me","clientSecret":"••••"}}`: "oauth.clientSecret",
 		`{"command":"rain","env":"••••"}`:                                                 "env",
 	} {
-		if err := svc.Add(t.Context(), "/bakery", "user", "hail", config); err == nil || err.Error() != "type the hidden parts of "+want+" again" {
+		if err := svc.Add(t.Context(), testcheck.Abs("/bakery"), "user", "hail", config); err == nil || err.Error() != "type the hidden parts of "+want+" again" {
 			t.Errorf("added %s: %v", config, err)
 		}
 	}
@@ -79,7 +79,7 @@ func TestTheMaskIsNeverSaved(t *testing.T) {
 		`{"url":"https://rain.test/mcp","headers":{"Authorization":"Bearer ••••"},"oauth":{"clientId":"me"}}`,
 		`{"url":"https://rain.test/mcp","headers":{"Authorization":"new"},"oauth":{"clientId":"me","clientSecret":"x••••"}}`,
 	} {
-		if err := svc.Edit(t.Context(), "/bakery", "user", "rain", edit); err == nil || !strings.HasPrefix(err.Error(), "type the hidden parts of ") {
+		if err := svc.Edit(t.Context(), testcheck.Abs("/bakery"), "user", "rain", edit); err == nil || !strings.HasPrefix(err.Error(), "type the hidden parts of ") {
 			t.Errorf("edited to %s: %v", edit, err)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/afrase/nushi/internal/acptest"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 var harness Harness
@@ -50,7 +51,7 @@ func TestGone(t *testing.T) {
 // Home follows FREEHAND_HOME, else ~/.freehand.
 func TestHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("FREEHAND_HOME", "")
 	if got, want := Home(), filepath.Join(home, ".freehand"); got != want {
 		t.Errorf("default Home = %s, want %s", got, want)

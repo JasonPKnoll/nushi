@@ -27,7 +27,7 @@ func checked(rs []root) []testcheck.Root {
 // isn't.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	folder := filepath.Join(home, "project")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
@@ -53,7 +53,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 			t.Run(f.Name+" "+c.name, func(t *testing.T) {
 				t.Setenv(env, c.moved)
 				trust := filepath.Join(k.AgentDir(), "trust.json")
-				testcheck.Write(t, trust, map[bool]string{true: `{"` + folder + `": true}`, false: `{}`}[c.trusted])
+				testcheck.Write(t, trust, map[bool]string{true: `{"` + testcheck.InJSON(folder) + `": true}`, false: `{}`}[c.trusted])
 				got := k.about(folder, k.Trusts(folder))
 				if got["user"] != c.user || got["project"] != c.project {
 					t.Errorf("about:\n%q\n%q\nwant\n%q\n%q", got["user"], got["project"], c.user, c.project)
@@ -71,7 +71,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	for _, f := range []pi.Flavor{pi.Pi, pi.PiG} {
 		t.Setenv(f.Env+"_CODING_AGENT_DIR", "")

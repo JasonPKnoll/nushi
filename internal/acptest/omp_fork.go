@@ -94,7 +94,10 @@ func forkOf(args []string) (string, bool) {
 
 // write writes the copy's file, its lock file and its artifacts.
 func (f OmpFork) write(cwd, parent, id string) (string, error) {
-	dir := filepath.Join(f.Sessions, "--"+strings.ReplaceAll(strings.Trim(cwd, "/"), "/", "-")+"--")
+	// The folder's path as pi's session manager spells it: its first
+	// separator dropped, every other one and a drive's colon a dash.
+	spelled := strings.NewReplacer("/", "-", `\`, "-", ":", "-").Replace(strings.Trim(cwd, `/\`))
+	dir := filepath.Join(f.Sessions, "--"+spelled+"--")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}

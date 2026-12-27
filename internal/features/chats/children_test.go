@@ -15,7 +15,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // The recordings in testdata/subagents are claude-agent-acp 0.94.0 with
@@ -256,8 +255,7 @@ func TestTaskStopEndsABackgroundCommand(t *testing.T) {
 func TestSubagentsEndOnReopenAfterTheDaemonWent(t *testing.T) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	on := &atomic.Bool{}
 	on.Store(true)
 	sessions := &memSessions{}
@@ -275,7 +273,7 @@ func TestSubagentsEndOnReopenAfterTheDaemonWent(t *testing.T) {
 	sessions.stored = []model.ChatRecord{sessions.saved[len(sessions.saved)-1]}
 	agent.replay = recorded(t, "restart_load.jsonl")
 	svc = newService(t, kinds, Options{Sessions: sessions, Scratch: t.TempDir(), Copies: store, CopiesOn: on.Load})
-	_, err = svc.Get(c.id)
+	_, err := svc.Get(c.id)
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, svc.Reopen(c.id))
 	c = svc.opened(c.id)
@@ -307,12 +305,11 @@ func TestABackgroundSubagentWithNoReportStopsOnAFreshReopen(t *testing.T) {
 
 	// The daemon is killed with counter D still running, and the next has
 	// no copy of the transcript: all it shows is what Claude replays.
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	sessions.stored = []model.ChatRecord{sessions.saved[len(sessions.saved)-1]}
 	agent.replay = recorded(t, "restart_load.jsonl")
 	svc = newService(t, kinds, Options{Sessions: sessions, Scratch: t.TempDir(), Copies: store, CopiesOn: func() bool { return true }})
-	_, err = svc.Get(c.id)
+	_, err := svc.Get(c.id)
 	testcheck.NoErr(t, err)
 	testcheck.NoErr(t, svc.Reopen(c.id))
 	c = svc.opened(c.id)

@@ -10,6 +10,10 @@ import (
 	"github.com/afrase/nushi/internal/testcheck"
 )
 
+// basic is s inside a TOML basic string, as Codex and Nushi write a path
+// there: a Windows path's backslashes escaped.
+func basic(s string) string { return strings.ReplaceAll(s, `\`, `\\`) }
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -29,7 +33,7 @@ func TestSetSkillOnKeepsTheRest(t *testing.T) {
 	file := filepath.Join(top, ".agents", "skills", "release", "SKILL.md")
 	cfg := filepath.Join(codexHome, "config.toml")
 	start := "# My Codex\nmodel = \"x\" # the model\n\n[projects.\"/p\"]\ntrust_level = \"trusted\"\n\n# keep other off\n[[skills.config]]\npath = \"" +
-		filepath.Join(top, ".agents", "skills", "other", "SKILL.md") + "\"\nenabled = false\n"
+		basic(filepath.Join(top, ".agents", "skills", "other", "SKILL.md")) + "\"\nenabled = false\n"
 	testcheck.Write(t, cfg, start)
 	if err := os.Chmod(cfg, 0o640); err != nil {
 		t.Fatal(err)
@@ -38,11 +42,11 @@ func TestSetSkillOnKeepsTheRest(t *testing.T) {
 	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", false); err != nil {
 		t.Fatal(err)
 	}
-	want := start + "\n[[skills.config]]\npath = \"" + file + "\"\nenabled = false\n"
+	want := start + "\n[[skills.config]]\npath = \"" + basic(file) + "\"\nenabled = false\n"
 	if got := read(t, cfg); got != want {
 		t.Errorf("off:\n%s\nwant\n%s", got, want)
 	}
-	if fi, _ := os.Stat(cfg); fi.Mode().Perm() != 0o640 {
+	if fi, _ := os.Stat(cfg); testcheck.ModeBits && fi.Mode().Perm() != 0o640 {
 		t.Errorf("mode %v", fi.Mode())
 	}
 	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", true); err != nil {
@@ -53,11 +57,11 @@ func TestSetSkillOnKeepsTheRest(t *testing.T) {
 	}
 
 	// An entry with a comment in it keeps it: enabled flips.
-	testcheck.Write(t, cfg, "[[skills.config]]\n# why\npath = \""+file+"\"\nenabled = false # for now\n[x]\ny = 1\n")
+	testcheck.Write(t, cfg, "[[skills.config]]\n# why\npath = \""+basic(file)+"\"\nenabled = false # for now\n[x]\ny = 1\n")
 	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, cfg); got != "[[skills.config]]\n# why\npath = \""+file+"\"\nenabled = true # for now\n[x]\ny = 1\n" {
+	if got := read(t, cfg); got != "[[skills.config]]\n# why\npath = \""+basic(file)+"\"\nenabled = true # for now\n[x]\ny = 1\n" {
 		t.Errorf("an entry with a comment:\n%s", got)
 	}
 
@@ -77,7 +81,7 @@ func TestSetSkillOnKeepsTheRest(t *testing.T) {
 	if err := (Codex{}).SetSkillOn(ctx, deeper, "shared", "release", false); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, cfg); got != "[[skills.config]]\npath = \""+file+"\"\nenabled = false\n" {
+	if got := read(t, cfg); got != "[[skills.config]]\npath = \""+basic(file)+"\"\nenabled = false\n" {
 		t.Errorf("a new file:\n%s", got)
 	}
 }

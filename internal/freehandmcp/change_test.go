@@ -59,9 +59,9 @@ func contents(t *testing.T, path string) string {
 // itself would write for it.
 func TestAddKeepsEveryOtherKeyAndServer(t *testing.T) {
 	path := home(t, freehandWrote)
-	testcheck.NoErr(t, Freehand{}.Add(t.Context(), "/work/app", "user", "web",
+	testcheck.NoErr(t, Freehand{}.Add(t.Context(), testcheck.Abs("/work/app"), "user", "web",
 		`{"type":"http","headers":{"X-Team":"core"},"url":"https://web.example.com/mcp"}`))
-	testcheck.NoErr(t, Freehand{}.Add(t.Context(), "/work/app", "user", "db.v2",
+	testcheck.NoErr(t, Freehand{}.Add(t.Context(), testcheck.Abs("/work/app"), "user", "db.v2",
 		`{"env":{"DB":"x"},"command":"db-mcp","persistent":true,"cwd":"/srv/db"}`))
 	want := strings.Replace(freehandWrote, `   "cwd": "/work/notes"
   }
@@ -95,7 +95,7 @@ func TestAddKeepsEveryOtherKeyAndServer(t *testing.T) {
 func TestAnEditKeepsWhatTheFormDidntChange(t *testing.T) {
 	path := home(t, freehandWrote)
 	svc := mcp.New("freehand", Freehand{}, nil)
-	list, _, err := svc.List(t.Context(), "/work/app", false)
+	list, _, err := svc.List(t.Context(), testcheck.Abs("/work/app"), false)
 	testcheck.NoErr(t, err)
 	var notes, fs string
 	for _, s := range list {
@@ -109,18 +109,18 @@ func TestAnEditKeepsWhatTheFormDidntChange(t *testing.T) {
 	if notes != `{"command":"notes-mcp","cwd":"/work/notes","persistent":true}` {
 		t.Fatalf("notes shown as %s", notes)
 	}
-	testcheck.NoErr(t, svc.Edit(t.Context(), "/work/app", "user", "notes", strings.Replace(notes, `"notes-mcp"`, `"notes-mcp","args":["--v2"]`, 1)))
+	testcheck.NoErr(t, svc.Edit(t.Context(), testcheck.Abs("/work/app"), "user", "notes", strings.Replace(notes, `"notes-mcp"`, `"notes-mcp","args":["--v2"]`, 1)))
 	if strings.Contains(fs, "0123456789") || !strings.Contains(fs, mcp.Mask) {
 		t.Fatalf("fs shown as %s", fs)
 	}
-	testcheck.NoErr(t, svc.Edit(t.Context(), "/work/app", "user", "fs", strings.Replace(fs, mcp.Mask, "tok_"+"new", 1)))
+	testcheck.NoErr(t, svc.Edit(t.Context(), testcheck.Abs("/work/app"), "user", "fs", strings.Replace(fs, mcp.Mask, "tok_"+"new", 1)))
 	want := strings.NewReplacer(`   "args": [],`, `   "args": [
     "--v2"
    ],`, "tok_"+"fs0123456789", "tok_"+"new").Replace(freehandWrote)
 	if got := contents(t, path); got != want {
 		t.Errorf("wrote\n%s\nwant\n%s", got, want)
 	}
-	testcheck.NoErr(t, svc.Edit(t.Context(), "/work/app", "user", "notes", `{"command":"notes-mcp","args":["--v2"]}`))
+	testcheck.NoErr(t, svc.Edit(t.Context(), testcheck.Abs("/work/app"), "user", "notes", `{"command":"notes-mcp","args":["--v2"]}`))
 	if got := contents(t, path); strings.Contains(got, "cwd") || strings.Contains(got, "persistent") {
 		t.Errorf("kept what the form took out:\n%s", got)
 	}
@@ -330,11 +330,11 @@ func TestEntryOfRefuses(t *testing.T) {
 func TestADottedName(t *testing.T) {
 	path := home(t, `{"mcp_servers": {"docs.v2": {"command": "docs-mcp"}}}`)
 	svc := mcp.New("freehand", Freehand{}, nil)
-	testcheck.NoErr(t, svc.Edit(t.Context(), "/work/app", "user", "docs.v2", `{"command":"docs-mcp","args":["--v2"]}`))
-	testcheck.NoErr(t, svc.Add(t.Context(), "/work/app", "user", "wiki.v1", `{"command":"wiki-mcp"}`))
-	testcheck.NoErr(t, svc.Remove(t.Context(), "/work/app", "user", "docs.v2"))
+	testcheck.NoErr(t, svc.Edit(t.Context(), testcheck.Abs("/work/app"), "user", "docs.v2", `{"command":"docs-mcp","args":["--v2"]}`))
+	testcheck.NoErr(t, svc.Add(t.Context(), testcheck.Abs("/work/app"), "user", "wiki.v1", `{"command":"wiki-mcp"}`))
+	testcheck.NoErr(t, svc.Remove(t.Context(), testcheck.Abs("/work/app"), "user", "docs.v2"))
 	for _, bad := range []string{"_docs", ".docs", "-docs", "docs v2"} {
-		if err := svc.Add(t.Context(), "/work/app", "user", bad, `{"command":"x"}`); err == nil {
+		if err := svc.Add(t.Context(), testcheck.Abs("/work/app"), "user", bad, `{"command":"x"}`); err == nil {
 			t.Errorf("added %q", bad)
 		}
 	}

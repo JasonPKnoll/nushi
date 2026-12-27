@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
-	"syscall"
 	"time"
 )
 
@@ -37,7 +36,7 @@ func main() {
 	}
 	if *child != "" {
 		cmd := exec.Command(os.Args[0], "-sleep")
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		ownSession(cmd)
 		if err := cmd.Start(); err != nil {
 			panic(err)
 		}

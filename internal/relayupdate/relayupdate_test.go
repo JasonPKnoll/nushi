@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,9 @@ import (
 // mode, the old file replaced by the rename (a reader holding it open
 // still reads the old bytes) and nothing left beside it.
 func TestInstallsNewer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows renames nothing over a file held open, which a running relay's is on Linux")
+	}
 	f := newFakeGitHub(t)
 	f.publish(t, "v1.3.0", false, false, releaseFiles(t))
 	r := f.newRun(t, "1.2.9")
@@ -337,8 +341,8 @@ func TestRefusesBeforeAsking(t *testing.T) {
 // A folder the update can't write says to run it as root, before it
 // downloads anything.
 func TestUnwritableFolder(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root writes any folder")
+	if os.Geteuid() == 0 || !testcheck.ModeBits {
+		t.Skip("root writes any folder, and Windows one whatever its read-only attribute")
 	}
 	f := newFakeGitHub(t)
 	f.publish(t, "v1.3.0", false, false, releaseFiles(t))

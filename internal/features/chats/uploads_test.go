@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,27 @@ import (
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
 )
+
+// fileURL is the file: URL an agent is sent for path, its spaces
+// escaped: file:///C:/... on Windows, with forward slashes.
+func fileURL(path string) string {
+	p := filepath.ToSlash(path)
+	if runtime.GOOS == "windows" {
+		p = "/" + p
+	}
+	return "file://" + strings.ReplaceAll(p, " ", "%20")
+}
+
+// uriPath is the path a file: URL fileURL would write names.
+func uriPath(t *testing.T, uri string) string {
+	t.Helper()
+	u, err := url.Parse(uri)
+	testcheck.NoErr(t, err)
+	if runtime.GOOS == "windows" {
+		return filepath.FromSlash(strings.TrimPrefix(u.Path, "/"))
+	}
+	return u.Path
+}
 
 // sent is the prompt the agent got last, once the chat's turn has ended.
 func sent(t *testing.T, c *chat, agent *fakeAgent) []acp.ContentBlock {
@@ -37,10 +60,10 @@ func TestAttachedFilesAreLinks(t *testing.T) {
 		t.Fatalf("prompt %+v", p)
 	}
 	in, out := p[1].ResourceLink, p[2].ResourceLink
-	if in.Name != "docs/a.md" || in.URI != "file://"+c.record.Folder+"/docs/a.md" {
+	if in.Name != "docs/a.md" || in.URI != fileURL(c.record.Folder)+"/docs/a.md" {
 		t.Errorf("inside: %+v", in)
 	}
-	if out.Name != outside || out.URI != "file://"+strings.ReplaceAll(outside, " ", "%20") {
+	if out.Name != outside || out.URI != fileURL(outside) {
 		t.Errorf("outside: %+v", out)
 	}
 	c.mu.Lock()
@@ -60,7 +83,7 @@ func TestUploadsAreSavedAndLinked(t *testing.T) {
 	if len(p) != 2 || p[1].ResourceLink == nil || filepath.Base(p[1].ResourceLink.Name) != "notes.txt" {
 		t.Fatalf("prompt %+v", p)
 	}
-	path := strings.TrimPrefix(p[1].ResourceLink.URI, "file://")
+	path := uriPath(t, p[1].ResourceLink.URI)
 	if p[1].ResourceLink.Name != path {
 		t.Errorf("named %q, not by its path %q", p[1].ResourceLink.Name, path)
 	}
@@ -70,7 +93,7 @@ func TestUploadsAreSavedAndLinked(t *testing.T) {
 	if b, err := os.ReadFile(path); err != nil || string(b) != "hello" {
 		t.Errorf("saved %q, %v", b, err)
 	}
-	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(path); err != nil || (testcheck.ModeBits && fi.Mode().Perm() != 0o600) {
 		t.Errorf("mode %v, %v", fi, err)
 	}
 	testcheck.NoErr(t, svc.Delete(context.Background(), c.id, nil))

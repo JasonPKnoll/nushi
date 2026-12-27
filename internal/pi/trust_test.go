@@ -27,7 +27,7 @@ func TestTrustsAsTheProgramDoes(t *testing.T) {
 	if PiG.Trusts(repo) {
 		t.Error("trusted with no decision")
 	}
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+resolved+`": true, "`+filepath.Join(resolved, "no")+`": false}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(resolved)+`": true, "`+testcheck.InJSON(filepath.Join(resolved, "no"))+`": false}`)
 	for folder, want := range map[string]bool{
 		repo: true, filepath.Join(repo, "sub"): true, filepath.Join(link, "sub"): true,
 		filepath.Join(repo, "no"): false, filepath.Join(repo, "no", "deeper"): false, home: false,
@@ -38,7 +38,7 @@ func TestTrustsAsTheProgramDoes(t *testing.T) {
 	}
 	// A key with a trailing slash matches, as PiG's does (the review's
 	// probe of pig 0.8.0, 2026-11-26).
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+resolved+`/": true, "`+filepath.Join(resolved, "no")+`/": false}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(resolved)+`/": true, "`+testcheck.InJSON(filepath.Join(resolved, "no"))+`/": false}`)
 	if !PiG.Trusts(filepath.Join(repo, "sub")) || PiG.Trusts(filepath.Join(repo, "no")) {
 		t.Error("a key with a trailing slash decides nothing")
 	}
@@ -49,8 +49,8 @@ func TestTrustsAsTheProgramDoes(t *testing.T) {
 		keys string
 		want bool
 	}{
-		{`{"` + resolved + `": false, "` + resolved + `/": true}`, false},
-		{`{"` + resolved + `/": false, "` + resolved + `": true}`, true},
+		{`{"` + testcheck.InJSON(resolved) + `": false, "` + testcheck.InJSON(resolved) + `/": true}`, false},
+		{`{"` + testcheck.InJSON(resolved) + `/": false, "` + testcheck.InJSON(resolved) + `": true}`, true},
 	} {
 		testcheck.Write(t, filepath.Join(agent, "trust.json"), c.keys)
 		for range 50 {
@@ -59,7 +59,7 @@ func TestTrustsAsTheProgramDoes(t *testing.T) {
 			}
 		}
 	}
-	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+filepath.Join(resolved, "no")+`": false}`)
+	testcheck.Write(t, filepath.Join(agent, "trust.json"), `{"`+testcheck.InJSON(filepath.Join(resolved, "no"))+`": false}`)
 	testcheck.Write(t, filepath.Join(agent, "settings.json"), `{"defaultProjectTrust": "always"}`)
 	if !PiG.Trusts(home) || PiG.Trusts(filepath.Join(repo, "no")) {
 		t.Error(`"always" should trust what no decision covers, and only that`)

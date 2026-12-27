@@ -21,7 +21,7 @@ func TestTheTokenIsNeverShortAndStaysPrivate(t *testing.T) {
 	first, _ := loadToken(path)
 	again, err := loadToken(path)
 	fi, _ := os.Stat(path)
-	if err != nil || again != first || fi.Mode().Perm() != 0o600 {
+	if err != nil || again != first || (testcheck.ModeBits && fi.Mode().Perm() != 0o600) {
 		t.Errorf("reloaded %q (was %q), mode %v, %v", again, first, fi.Mode().Perm(), err)
 	}
 }

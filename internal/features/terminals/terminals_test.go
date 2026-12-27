@@ -2,6 +2,7 @@ package terminals
 
 import (
 	"bytes"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/terminal"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 type fakeShell struct {
@@ -31,7 +33,7 @@ func (f *fakeShell) Name() string   { return f.name }
 
 type folders struct{}
 
-func (folders) Folder(string) (string, error) { return "/", nil }
+func (folders) Folder(string) (string, error) { return testcheck.Abs("/"), nil }
 
 func ids(ts []model.Terminal) []string {
 	var out []string
@@ -172,6 +174,9 @@ func TestRestartDoesNotEndOtherClients(t *testing.T) {
 // that asks mustn't wait for the half-second watcher to see it, or it
 // kills the command (ADR 0056).
 func TestBusyAsSoonAsACommandRuns(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("runs /bin/sh's commands: Windows's terminals run PowerShell or cmd, terminal's Windows tests' ConPTY")
+	}
 	start := func(folder, _ string, cols, rows int, changed func()) (Shell, error) {
 		return terminal.Start([]string{"/bin/sh"}, folder, []string{"PS1=$ ", "TERM=xterm-256color"}, cols, rows, changed)
 	}

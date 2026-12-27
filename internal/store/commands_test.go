@@ -40,7 +40,7 @@ func TestCommandsAreACache(t *testing.T) {
 	}
 	fi, err := os.Stat(filepath.Join(dir, "cache", "commands", "claude.json"))
 	testcheck.NoErr(t, err)
-	if fi.Mode().Perm() != 0o600 {
+	if testcheck.ModeBits && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("the cache file is %v", fi.Mode().Perm())
 	}
 }

@@ -189,7 +189,7 @@ Nushi's Go agent tells Codex to trust each session's working directory. Nushi's 
 
 Before Claude starts, the card checks the folder for settings that could run code.
 
-- **Reads:** Nushi reads `~/.claude.json` without changing it.
+- **Reads:** Nushi reads `~/.claude.json` without changing it. On Windows it looks a folder up there as Claude spells it, with forward slashes (`C:/work/app`).
 - **Writes:** Nushi records "Start anyway" in `trusted.json`.
 - **Limits:**
   - Trust for home or `/` covers only that folder. It never extends from home to `~/.claude`.

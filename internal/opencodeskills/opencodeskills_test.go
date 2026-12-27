@@ -37,7 +37,7 @@ func deny(id string) string {
 func setup(t *testing.T) (config, top, deeper string) {
 	t.Helper()
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("OPENCODE_CONFIG_DIR", "")
 	config = filepath.Join(home, ".config", "opencode")

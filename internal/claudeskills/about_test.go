@@ -19,7 +19,7 @@ import (
 // yours.
 func TestAboutNamesTheRoots(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	top, deeper := repo(t)
 	outside, _ := filepath.EvalSymlinks(t.TempDir())
@@ -67,7 +67,7 @@ func TestAboutNamesTheRoots(t *testing.T) {
 // reads it, so the line still names it.
 func TestAboutNamesALinkedRoot(t *testing.T) {
 	home, _ := filepath.EvalSymlinks(t.TempDir())
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	top, _ := repo(t)
 	testcheck.Write(t, filepath.Join(top, ".agents", "skills", "s", "SKILL.md"), "x")

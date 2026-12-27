@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/fileurl"
 	"github.com/afrase/nushi/internal/model"
 )
 
@@ -357,7 +357,7 @@ func (c *chat) blocks(m model.Message) []acp.ContentBlock {
 			name = path
 		}
 		prompt = append(prompt, acp.ContentBlock{Type: "resource_link", ResourceLink: &acp.ResourceLink{
-			Name: name, URI: (&url.URL{Scheme: "file", Path: path}).String()}})
+			Name: name, URI: fileurl.Of(path)}})
 	}
 	for _, img := range m.Images {
 		prompt = append(prompt, acp.ContentBlock{Type: "image", Image: &acp.ImageContent{
