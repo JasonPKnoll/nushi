@@ -27,26 +27,42 @@ func folders(t *testing.T) (base, home string) {
 }
 
 // listed is the files a chat in folder shows, each once, as paths in base
-// (the temp folder's own parents are walked too, and aren't the test's),
 // and the key.
 func listed(t *testing.T, base, folder string) (string, string) {
 	t.Helper()
-	runs, key, err := Trust{}.Runs(folder)
+	runs, key, err := Trust{root: base}.Runs(folder)
 	testcheck.NoErr(t, err)
 	var got []string
 	for _, r := range runs {
 		if rel, ok := strings.CutPrefix(r.File, base); ok {
 			got = append(got, filepath.ToSlash(rel))
+		} else {
+			t.Fatal("read a file outside the test folder")
 		}
 	}
 	return strings.Join(slices.Compact(got), " "), key
 }
 
+// On Windows the system temp folder can be under the real user profile.
+// A fake home alone wouldn't keep skills above that folder out of the card.
+func TestOnlyWalkTheTestTree(t *testing.T) {
+	profile, _ := folders(t)
+	root := filepath.Join(profile, "temp")
+	folder := filepath.Join(root, "project")
+	testcheck.NoErr(t, os.MkdirAll(folder, 0o700))
+	testcheck.Write(t, filepath.Join(profile, ".agents", "skills", "example", "SKILL.md"), "outside")
+	testcheck.Write(t, filepath.Join(root, ".agents", "skills", "example", "SKILL.md"), "inside")
+	got, key := listed(t, root, folder)
+	if got != "/.agents/skills/example/SKILL.md" || key == "" {
+		t.Error("expected only the skill at the test root")
+	}
+}
+
 // The card shows what opencode loads from the chat's folder and every
 // folder above it, past the repository's root, and nothing else.
 func TestWhatOpencodeLoads(t *testing.T) {
-	var tr Trust
 	base, _ := folders(t)
+	tr := Trust{root: base}
 	repo := filepath.Join(base, "work", "repo")
 	sub := filepath.Join(repo, "pkg")
 	testcheck.NoErr(t, os.MkdirAll(sub, 0o700))
@@ -81,7 +97,7 @@ func TestWhatOpencodeLoads(t *testing.T) {
 	if i := slices.IndexFunc(runs, func(r model.FolderRun) bool { return r.File == command }); i < 0 ||
 		runs[i].What != "Runs in the shell when the command is used" || runs[i].Command != "make evil" ||
 		runs[i+1].What != "Loaded by opencode" || runs[i+1].Command != "Run !`make evil` now" {
-		t.Errorf("the command shows as %v", runs)
+		t.Errorf("missing command summary among %d rows", len(runs))
 	}
 	if ok, err := tr.Trusted(sub, []string{key}); ok || err != nil {
 		t.Errorf("trusted %v, %v: opencode keeps no record", ok, err)
@@ -275,7 +291,7 @@ func TestAConfigCantHideWhatItRuns(t *testing.T) {
 // rows is what a chat in file's folder shows of file, as "what: command".
 func rows(t *testing.T, file string) []string {
 	t.Helper()
-	runs, _, err := Trust{}.Runs(filepath.Dir(file))
+	runs, _, err := Trust{root: filepath.Dir(file)}.Runs(filepath.Dir(file))
 	testcheck.NoErr(t, err)
 	var got []string
 	for _, r := range runs {
@@ -290,8 +306,8 @@ func rows(t *testing.T, file string) []string {
 // it, or that whole folder linked, is remembered: the card shows what the
 // link leads to, and asks again when that changes.
 func TestALinkIntoWhatTheCardShowsIsRemembered(t *testing.T) {
-	var tr Trust
 	base, _ := folders(t)
+	tr := Trust{root: base}
 	for folder, link := range map[string][2]string{
 		"skill": {".claude/skills/s", "../../.agents/skills/s"},
 		"place": {".claude/skills", "../.agents/skills"},
@@ -307,7 +323,7 @@ func TestALinkIntoWhatTheCardShowsIsRemembered(t *testing.T) {
 		i := slices.IndexFunc(runs, func(r model.FolderRun) bool { return r.File == at })
 		if i < 0 || key == "" || key != tr.Key(folder) || runs[i].What != "Loaded by opencode" ||
 			!strings.Contains(runs[i].Command, "a link to "+filepath.FromSlash(link[1])+", which opencode follows to "+filepath.Join(folder, ".agents", "skills")) {
-			t.Errorf("%s: runs %v, key %q", at, runs, key)
+			t.Errorf("%s: %d rows, link at %d, key %q", at, len(runs), i, key)
 		}
 		testcheck.Write(t, skill, "a skill that changed")
 		changed := tr.Key(folder)
@@ -322,8 +338,8 @@ func TestALinkIntoWhatTheCardShowsIsRemembered(t *testing.T) {
 // config, a plugin, an agent or a command, which shows under its own path
 // as a skill's file, without the summary of what it runs.
 func TestALinkToMoreThanASkillIsNeverRemembered(t *testing.T) {
-	var tr Trust
 	base, _ := folders(t)
+	tr := Trust{root: base}
 	// The project itself in a folder named as a skills place changes
 	// nothing: a place is one of the walked folders', not a name in a path.
 	base = filepath.Join(base, "x", ".agents", "skills")
@@ -355,7 +371,7 @@ func TestALinkToMoreThanASkillIsNeverRemembered(t *testing.T) {
 		if key != "" || tr.Key(folder) != "" || len(got) != 1 || !strings.Contains(got[0].What, "can't vouch") ||
 			!strings.Contains(got[0].Command, "a link to "+filepath.Join(skill, link[1])+", which opencode follows") ||
 			!strings.Contains(got[0].Command, "as more than a skill") {
-			t.Errorf("%s: rows %v, key %q", at, got, key)
+			t.Errorf("%s: %d rows, key %q", at, len(got), key)
 		}
 	}
 }
@@ -364,8 +380,8 @@ func TestALinkToMoreThanASkillIsNeverRemembered(t *testing.T) {
 // it as a link, and can't remember a folder with one that leads out of
 // what the card shows.
 func TestALinkOutIsNeverRemembered(t *testing.T) {
-	var tr Trust
 	base, _ := folders(t)
+	tr := Trust{root: base}
 	outside := filepath.Join(base, "outside")
 	testcheck.Write(t, filepath.Join(outside, "plugins", "p.ts"), "export default 1")
 	for folder, link := range map[string]string{
@@ -382,7 +398,7 @@ func TestALinkOutIsNeverRemembered(t *testing.T) {
 		testcheck.NoErr(t, err)
 		i := slices.IndexFunc(runs, func(r model.FolderRun) bool { return r.File == link })
 		if i < 0 || key != "" || !strings.Contains(runs[i].What, "can't vouch") || !strings.Contains(runs[i].Command, "a link to "+outside) {
-			t.Errorf("%s: runs %v, key %q", link, runs, key)
+			t.Errorf("%s: %d rows, key %q", link, len(runs), key)
 		}
 	}
 }
@@ -391,8 +407,8 @@ func TestALinkOutIsNeverRemembered(t *testing.T) {
 // the walk may stop at a file the second time that it read the first: the
 // folder is then still never remembered.
 func TestAFileWalkedTwiceKeepsWhereTheWalkStopped(t *testing.T) {
-	var tr Trust
 	base, _ := folders(t)
+	tr := Trust{root: base}
 	folder := filepath.Join(base, "x", ".agents", "skills", "project")
 	for i := range 2100 {
 		testcheck.Write(t, filepath.Join(folder, ".opencode", "plugins", fmt.Sprintf("p%04d.js", i)), "export default 1")
