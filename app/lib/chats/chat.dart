@@ -759,9 +759,12 @@ class ChatState extends ChangeNotifier {
     _ => folder,
   };
 
-  /// Whether the chat has no messages yet (its snapshot is in).
+  /// Only a complete history can show that no message has been sent.
+  /// A long turn can push its user message onto an earlier page.
   bool get fresh =>
-      loaded && !items.any((i) => i.kind == ItemKind.ITEM_KIND_USER_MESSAGE);
+      loaded &&
+      older == 0 &&
+      !items.any((i) => i.kind == ItemKind.ITEM_KIND_USER_MESSAGE);
 
   /// Whether it has no messages yet, or (its snapshot not in yet) likely
   /// has none: none was ever sent to it, by the daemon's word ([updated]

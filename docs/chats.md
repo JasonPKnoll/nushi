@@ -323,9 +323,11 @@ Sent file chips open supported files inside the chat folder. Other chips reveal 
 
 ### Markdown and code boxes
 
-The composer [hides Markdown markers](adr/0160-the-box-draws-markdown-and-hides-its-markers.md) until the cursor reaches them. Sending, copying and undo preserve the original text, including `**bold**`, `*italic*`, `~~strike~~` and `[link](url)`. Commit messages skip this preview.
+On desktop, the composer [hides Markdown markers](adr/0160-the-box-draws-markdown-and-hides-its-markers.md) until the cursor reaches them. Sending, copying and undo preserve the original text, including `**bold**`, `*italic*`, `~~strike~~` and `[link](url)`. Commit messages skip this preview.
 
 A blank item ends automatic list continuation. **⌘Z** removes the new line and marker together.
+
+On the phone, the [message box shows plain text](adr/0175-the-phone-edits-plain-text.md). Markdown markers stay visible while you edit. The transcript formats the message after you send it.
 
 To create a [code box](adr/0169-a-code-box-in-the-prompt-box.md) in a desktop chat or side chat, start a line with at least three backticks or tildes. Optionally add a language. Press the **new line** shortcut. **Plain Enter sends by default**, even inside code.
 
@@ -351,6 +353,8 @@ Nushi opens a separate terminal in the chat folder. Your shell runs with `-l -c`
 **Ignore** lasts until you quit. **Add to dictionary** updates the system dictionary or Linux's `$XDG_CONFIG_HOME/enchant/<language>.dic`.
 
 Nushi checks the first 20,000 prompt characters. It skips code, paths, URLs, names, short words, identifiers and words the agent used in this chat. It checks hyphenated words in parts. Comments, reviews, replies and pull request descriptions use spelling checks. Subagent fields, question notes, pull request titles, commit messages and Jira transitions don't.
+
+On the phone, your browser and keyboard handle spelling in the message box. Their settings determine which words they mark. The desktop dictionary and exclusions apply only on the computer.
 
 ## Rewind
 
