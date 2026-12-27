@@ -11,15 +11,17 @@ export 'paste_stub.dart'
 
 /// The phone's + menu. Start the read inside the tap, then make sure the
 /// browser's permission prompt hasn't outlived the draft or the selection.
-Future<void> pasteInto(ChatState chat, EditableTextState field) async {
-  final context = field.context;
-  final controller = field.widget.controller;
+Future<void> pasteInto(
+  ChatState chat,
+  BuildContext context,
+  FocusNode focus,
+) async {
+  final controller = chat.draft.text;
   final before = controller.value;
   bool current() =>
       context.mounted &&
       !chat.rewinding.value &&
       (ModalRoute.isCurrentOf(context) ?? true) &&
-      controller == field.widget.controller &&
       controller.value == before;
   if (!current()) return;
   try {
@@ -33,21 +35,15 @@ Future<void> pasteInto(ChatState chat, EditableTextState field) async {
         final range = before.selection.isValid
             ? before.selection
             : TextSelection.collapsed(offset: before.text.length);
-        field
-          ..hideToolbar()
-          ..userUpdateTextEditingValue(
-            TextEditingValue(
-              text:
-                  range.textBefore(before.text) +
-                  text +
-                  range.textAfter(before.text),
-              selection: TextSelection.collapsed(
-                offset: range.start + text.length,
-              ),
-            ),
-            SelectionChangedCause.toolbar,
-          )
-          ..requestKeyboard();
+        // The browser counts a line break as one character.
+        final insert = text.replaceAll(RegExp(r'\r\n?'), '\n');
+        controller.value = TextEditingValue(
+          text: before.text.replaceRange(range.start, range.end, insert),
+          selection: TextSelection.collapsed(
+            offset: range.start + insert.length,
+          ),
+        );
+        focus.requestFocus();
       }
       if (files.isNotEmpty) await attached(context, attachFiles(chat, files));
     });

@@ -11,7 +11,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nushi/composer/browser_field_web.dart';
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
@@ -20,6 +22,7 @@ import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/platform.dart';
 import 'package:nushi/transcript/findings_card.dart';
+import 'package:web/web.dart' as web;
 
 import '../fake_daemon.dart';
 
@@ -109,6 +112,29 @@ void main() {
     expect(find.byTooltip('/etc/hosts:1'), findsOneWidget);
     expect(fake.calls.whereType<WatchChatFileRequest>(), isEmpty);
 
+    final box = find.byType(BrowserField);
+    final field = tester.widget<BrowserField>(box);
+    final area = web.HTMLTextAreaElement();
+    tester.state<BrowserFieldState>(box).attach(area);
+    field.focus.requestFocus();
+    await tester.pump();
+    expect(field.focus.hasFocus, isTrue);
+    area
+      ..value = '/co'
+      ..dispatchEvent(web.Event('input'))
+      ..dispatchEvent(web.Event('compositionstart'));
+    // Committing a candidate mustn't accept a suggestion.
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+    expect(field.text.text, '/co');
+    area.dispatchEvent(web.Event('compositionend'));
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isTrue);
+    expect(area.value, '/copy ');
+    // With the choices closed, Return reaches the browser.
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+    expect(field.text.text, '/copy ');
+    expect(fake.calls.whereType<SendPromptRequest>(), isEmpty);
+    field.text.clear();
+    await tester.runAsync(phone.drafts.flush);
     await tester.runAsync(phone.close);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(platform.clear);

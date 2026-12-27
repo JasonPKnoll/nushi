@@ -1,4 +1,6 @@
 import 'package:nushi/chats/chat.dart';
+import 'package:nushi/composer/browser_field_stub.dart'
+    if (dart.library.js_interop) 'package:nushi/composer/browser_field_web.dart';
 import 'package:nushi/composer/code_box.dart';
 import 'package:nushi/composer/code_box_guard.dart';
 import 'package:nushi/composer/code_box_panels.dart';
@@ -10,8 +12,8 @@ import 'package:nushi/spelling/spell_check.dart';
 import 'package:nushi/spelling/spell_field.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// The composer's text: [text] with its code boxes and its spelling menu,
-/// whose keys come before the box's ([SpellField]).
+/// The phone edits plain text in the browser. Desktop adds code boxes
+/// and a spelling menu whose keys come before the box's ([SpellField]).
 class ComposerField extends StatelessWidget {
   const new(
     this.chat, {
@@ -39,9 +41,8 @@ class ComposerField extends StatelessWidget {
   /// The room over and under the text; a phone's is what its buttons take.
   final double pad;
 
-  /// The lines a phone's grows to, by its height: how many a [TextField] is
-  /// told it may have says what kind of field it is, and telling it another
-  /// takes away the word an input method is still composing.
+  /// The most lines that fit above the phone keyboard. Resize the field
+  /// in place so a change of height leaves composition alone.
   final int? lines;
 
   @override
@@ -49,9 +50,17 @@ class ComposerField extends StatelessWidget {
     final theme = NushiTheme.of(context);
     final t = theme.t;
     final touch = TouchTargets.of(context);
-    // Flutter sends the browser the style's font size before text scaling.
-    // Apply it here once, so spelling marks and selections follow the same
-    // line breaks as the text we draw.
+    if (touch && lines != null) {
+      final field = browserField(
+        text,
+        focus,
+        hint: hint,
+        locked: locked,
+        lines: lines!,
+      );
+      if (field != null) return field;
+    }
+    // Apply the phone's scale once in widget tests and renders too.
     final size = touch
         ? MediaQuery.textScalerOf(context).scale(PhoneBox.textSize)
         : PhoneBox.textSize;
