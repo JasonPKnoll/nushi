@@ -81,19 +81,24 @@ class WindowsTab implements BrowserHost {
   PageFinder? get finder => null;
 
   @override
-  Widget view(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _made,
-    builder: (context, made, _) => switch (made) {
-      false => _outside.view(context),
-      _ => _web.view(),
+  Widget view(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_made, _failed]),
+    builder: (context, _) {
+      if (_made.value == false) return _outside.view(context);
+      // The native child window would cover BrowserPane's failure message
+      // in the same Flutter Stack. Detach its placement until the retry.
+      if (_failed.value != null) return const SizedBox.shrink();
+      return _web.view();
     },
   );
 
   @override
   Future<void> open(Uri url) async {
     if (!inBrowserTab(url)) return;
-    // What the user asked for shows at once, as in a browser.
-    tab.address.value = '$url';
+    // A download or a refused redirect leaves the old page interactive.
+    // Keep its address in the bar until another page commits. On the first
+    // load there is no page yet and Reload needs the requested address.
+    if (!_loaded) tab.address.value = '$url';
     try {
       await _ready;
     } on Object {
@@ -169,9 +174,11 @@ class WindowsTab implements BrowserHost {
   void _sitesChanged() => unawaited(
     _ready.then((_) => _sites()).catchError((Object _) {
       if (_gone || _made.value != true) return;
-      unawaited(
-        _web.call<void>('open', {'url': 'about:blank'}).catchError((_) {}),
-      );
+      // A blank navigation would clear the failure on 'started' and
+      // leave the view available for another load with the old rules.
+      _web.close();
+      _canBack.value = false;
+      _canForward.value = false;
       _failed.value = (
         kind: PageFailureKind.unreachable,
         reason: _unwatched,

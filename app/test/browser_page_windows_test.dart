@@ -24,6 +24,9 @@ class _Runner {
         id = args['id']! as int;
         if (!made) throw PlatformException(code: 'no-tab');
       }
+      if (call.method == 'sites' && refuseSites) {
+        throw PlatformException(code: 'sites');
+      }
       if (call.method == 'history') {
         if (history == null) throw PlatformException(code: 'history');
         return history;
@@ -37,6 +40,7 @@ class _Runner {
   final String? history;
   final calls = <(String, Map<String, Object?>)>[];
   int? id;
+  bool refuseSites = false;
 
   /// The calls of [method]'s arguments.
   List<Map<String, Object?>> of(String method) => [
@@ -138,6 +142,70 @@ void main() {
     expect(tab.title.value, 'A site');
     expect(host.canBack.value, isTrue);
     expect(host.canForward.value, isFalse);
+  });
+
+  testWidgets('a download or blocked redirect leaves the address on the '
+      'page still in sight', (tester) async {
+    final runner = _Runner(tester);
+    final tab = BrowserTab();
+    final host = WindowsTab(tab);
+    addTearDown(host.dispose);
+    const page = 'http://site.example/';
+    const file = 'https://files.example/download';
+    const next = 'https://next.example/';
+    await host.open(Uri.parse(page));
+    await runner.tell('committed', {'url': page});
+
+    await host.open(Uri.parse(file));
+    await runner.tell('started');
+    expect(tab.address.value, page);
+    await runner.tell('failed', {'url': file, 'status': 9});
+    await runner.tell('download', {'url': file});
+    expect(tab.address.value, page);
+
+    await host.open(Uri.parse(next));
+    await runner.tell('started');
+    await runner.tell('blocked', {'url': 'http://localhost:3000/'});
+    expect(tab.address.value, page);
+    await host.open(Uri.parse(next));
+    await runner.tell('committed', {'url': next});
+    expect(tab.address.value, next);
+  });
+
+  testWidgets('a failure hides the native window until a load starts', (
+    tester,
+  ) async {
+    final runner = _Runner(tester);
+    final host = WindowsTab(BrowserTab());
+    addTearDown(host.dispose);
+    await host.open(Uri.parse('https://site.example/'));
+    await tester.pumpWidget(themed(Builder(builder: host.view)));
+    await tester.pump();
+    expect(runner.of('bounds').last['visible'], isTrue);
+
+    await runner.tell('failed', {'url': 'https://site.example/', 'status': 5});
+    await tester.pump();
+    expect(runner.of('bounds').last['visible'], isFalse);
+    await runner.tell('started');
+    await tester.pump();
+    expect(runner.of('bounds').last['visible'], isTrue);
+  });
+
+  testWidgets('a failed change of allowed sites closes the old page '
+      'and keeps the explanation in sight', (tester) async {
+    final runner = _Runner(tester);
+    final host = WindowsTab(BrowserTab());
+    addTearDown(host.dispose);
+    await host.open(Uri.parse('https://site.example/'));
+    await runner.tell('committed', {'url': 'https://site.example/'});
+    runner.refuseSites = true;
+    localNetworkSites.value = {'other.example'};
+    await tester.pump();
+    expect(runner.of('close'), hasLength(1));
+    await runner.tell('started');
+    await host.open(Uri.parse('https://next.example/'));
+    expect(runner.of('open'), hasLength(1));
+    expect(host.failed.value?.reason, contains('local network'));
   });
 
   testWidgets('a failure says why, until the next load starts; a download '

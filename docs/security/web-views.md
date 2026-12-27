@@ -223,7 +223,9 @@ On 2026-12-27, a probe app built from the runner's files ran WebView2 159 with `
 ### Browser tabs on Windows: certificates, sign-in prompts, downloads and permissions
 
 - **Limits:** The runner cancels a certificate WebView2 doesn't trust (`ServerCertificateErrorDetected`), with no way past it; the pane says why from WebView2's status (the probe's self-signed certificate gave `CERTIFICATE_IS_INVALID`). It cancels client certificate requests, Basic authentication prompts (the page shows the server's answer), downloads, Save as, other apps' schemes and screen capture, and denies every permission.
-  - The address bar follows commits as on the Mac (`PageAddress`, from `ContentLoading`). WebView2 loads plain HTTP without an exception; the bar marks it "Not secure" as on the Mac.
+  - The address bar keeps the visible page's address until another page commits (`PageAddress`, from `ContentLoading`). Downloads and blocked redirects leave the original address in place.
+  - While Nushi explains a failed load, it hides the native window. If changing the allowed sites fails, it closes the view to stop pages using stale permissions.
+  - WebView2 loads plain HTTP without an exception. The bar marks it "Not secure" as on the Mac.
 - **See:** [ADR 0176](../adr/0176-browser-tabs-in-webview2.md), `browser_tab_limits.cpp`.
 
 ### Browser tabs on Windows: logins, stored site data and Save screenshot
