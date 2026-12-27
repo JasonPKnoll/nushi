@@ -16,6 +16,7 @@ import 'package:nushi/phone/chats_screen.dart';
 import 'package:nushi/phone/connection_bar.dart';
 import 'package:nushi/phone/inbox_parts.dart' show NotConnected;
 import 'package:nushi/phone/new_chat_screen.dart';
+import 'package:nushi/phone/paste.dart';
 import 'package:nushi/phone/phone.dart';
 import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/preview_screen.dart';
@@ -48,7 +49,8 @@ class ChatScreen extends StatelessWidget {
     final daemon = phone.daemon!;
     // Read here, above the screen's Scaffold, whose body has the keyboard
     // taken out.
-    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final media = MediaQuery.of(context);
+    final typing = media.viewInsets.bottom > 0;
     final roomy = phoneRoomy(context);
     final assistant = daemon.isAssistantChat(chat.id);
     return ListenableBuilder(
@@ -148,12 +150,17 @@ class ChatScreen extends StatelessWidget {
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 6,
                 ),
-                // Its home is no folder the user picked: not shown.
-                child: Composer(
-                  chat: chat,
-                  daemon: daemon,
-                  folder: !assistant,
-                  room: room,
+                // The Scaffold removed the keyboard inset from its body.
+                // The composer's menus open over the whole screen.
+                child: MediaQuery(
+                  data: media,
+                  child: Composer(
+                    chat: chat,
+                    daemon: daemon,
+                    folder: !assistant,
+                    room: room,
+                    onPaste: (field) => pasteInto(chat, field),
+                  ),
                 ),
               ),
       ),

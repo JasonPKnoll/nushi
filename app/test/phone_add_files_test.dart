@@ -60,6 +60,9 @@ Future<void> _noneThenOne(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(_picks, 0, reason: 'nor later');
   if (_row.evaluate().isEmpty) await _open(tester);
+  // In landscape that drag can now scroll the first row out of view.
+  await tester.ensureVisible(_row);
+  await tester.pumpAndSettle();
   await _tapPicks(tester);
 }
 

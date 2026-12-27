@@ -8,6 +8,18 @@ html, body {
 }
 @media (prefers-color-scheme: dark) { html, body { background: #1E1F22; } }
 
+/* Flutter draws with this bundled font in CanvasKit. The browser needs
+   it too, to wrap the textarea under spelling marks at the same words. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("assets/fonts/IBMPlexSans.ttf") format("truetype");
+  font-weight: 100 700;
+}
+#app textarea {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 /* The browser never selects the page's own elements: Flutter selects the
    transcript's text itself and draws its own handles and menu. Flutter
    sets this on <body> only when it takes the whole page; drawing into

@@ -352,6 +352,8 @@ Nushi opens a separate terminal in the chat folder. Your shell runs with `-l -c`
 
 Nushi checks the first 20,000 prompt characters. It skips code, paths, URLs, names, short words, identifiers and words the agent used in this chat. It checks hyphenated words in parts. Comments, reviews, replies and pull request descriptions use spelling checks. Subagent fields, question notes, pull request titles, commit messages and Jira transitions don't.
 
+On the phone, your browser and keyboard handle spelling in the message box. Their settings determine which words they mark. The desktop dictionary and exclusions apply only on the computer.
+
 ## Rewind
 
 **Rewind changes conversation history only. Files stay on disk.** The agent forgets the selected message and everything after it. The message returns after any existing draft text.
