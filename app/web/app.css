@@ -59,25 +59,24 @@ input, textarea, [contenteditable="true"] {
   left: env(safe-area-inset-left, 0px);
 }
 
-/* iOS 26 and later blur the top of a Home Screen web app, the status bar
-   and some way under it, unless a fixed box with a background of its own
-   lies along the page's top edge (others' findings, not Apple's word: at
-   least 6px high, most of the width, within 4px of the top). The app's
-   own box is a canvas with no background, so this strip is that box: the
-   status bar's height where the page reaches under it, else 6px over the
-   app's top, in the page's color. Only there (-webkit-touch-callout is
-   iOS's alone): elsewhere nothing blurs. An iPhone showed the
-   blur without it and none with it (2026-11-10). */
+/* The iPhone Home Screen app can blur the title under the status bar.
+   Give WebKit an opaque fixed edge above Flutter's canvas. WebKit's
+   LocalFrameView uses the background color directly for a border box
+   over 10px tall. On a phone with no top inset the old 6px strip could
+   still blur. Extra padding makes the box 12px or taller. Paint only the
+   content so it covers exactly the same strip and taps pass through. */
 #top-edge { display: none; }
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) {
     #top-edge {
       display: block; position: fixed; z-index: 1; top: 0; right: 0; left: 0;
-      height: max(6px, env(safe-area-inset-top, 0px)); background: #FFFFFF;
+      pointer-events: none; box-sizing: content-box;
+      height: max(6px, env(safe-area-inset-top, 0px)); padding-bottom: 6px;
+      background-color: #FFFFFF; background-clip: content-box;
     }
   }
   @media (display-mode: standalone) and (prefers-color-scheme: dark) {
-    #top-edge { background: #1E1F22; }
+    #top-edge { background-color: #1E1F22; }
   }
 }
 

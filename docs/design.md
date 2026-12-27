@@ -288,6 +288,7 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - The text and its buttons come first in that share. The text grows to about a third of the height, six lines at most, then scrolls. It has one line at the least. Use the browser's line breaks and limit the field's height so the keyboard can finish composing a word through a resize.
 - What's over the text scrolls in the rest (`ScrollsOver`), its end by the box: queued messages over the box, the draft's cards in it. With little room both are in one strip over the box.
 - Where not even a row of that fits over the box with a line of the chat and "Waiting for you" (a phone on its side, its keyboard up, in the largest text), it's behind a button by the + with how many there are (`FoldedOver`), which opens and closes it.
+- Show the folder and worktree row for a new chat only while the keyboard is closed. A partial transcript can omit every user message, so check for earlier pages before showing the row.
 - The agent's options are under the box. When the keyboard is open or space is tight, move them to +. Each opens the same menu there. Long menus scroll above the keyboard. Send still opens the models when none is picked.
 - With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.

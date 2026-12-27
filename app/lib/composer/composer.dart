@@ -571,6 +571,8 @@ class _ComposerState extends State<Composer> {
                 ? PhoneWay.of(chat, written: written)
                 : const <PhoneWay>[];
             final stopInMenu = ways.contains(PhoneWay.now) && !chat.stopping;
+            final keyboardOpen =
+                touch && MediaQuery.viewInsetsOf(context).bottom > 0;
             final phone = touch
                 ? PhoneRoom.of(
                     context,
@@ -578,7 +580,7 @@ class _ComposerState extends State<Composer> {
                     width: room.maxWidth,
                     ways: ways,
                     options: chat.config.isNotEmpty,
-                    keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
+                    keyboardOpen: keyboardOpen,
                     over:
                         choosing ||
                         chat.queue.isNotEmpty ||
@@ -851,19 +853,25 @@ class _ComposerState extends State<Composer> {
                       child: pickers,
                     ),
                   ),
-                // A chat without messages: where it starts, under the box.
-                // Its room is kept from the first frame for one likely
-                // without (its snapshot not in yet), and eases as it comes
-                // or goes: the box doesn't jump.
-                EaseSize(
-                  alignment: AlignmentDirectional.bottomStart,
-                  child: widget.folder && chat.likelyFresh && !chat.archived
-                      ? Padding(
-                          padding: EdgeInsets.only(top: touch ? 4 : 10),
-                          child: NewChatBar(chat: chat, daemon: widget.daemon),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
+                // Hide the new chat's row with the keyboard, keeping its
+                // folder watch so dismissing the keyboard needs no reload.
+                if (widget.folder)
+                  Visibility(
+                    visible: !keyboardOpen,
+                    maintainState: true,
+                    child: EaseSize(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: chat.likelyFresh && !chat.archived
+                          ? Padding(
+                              padding: EdgeInsets.only(top: touch ? 4 : 10),
+                              child: NewChatBar(
+                                chat: chat,
+                                daemon: widget.daemon,
+                              ),
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  ),
               ],
             );
             // On a phone what's around the text is of it too: a tap on
