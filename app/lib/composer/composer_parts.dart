@@ -141,10 +141,8 @@ Widget stopIcon(Color color, {bool stopping = false}) => Container(
 /// have it. Nushi writes that line itself ([startLine]) and keeps the key
 /// from the field, so there is one way for all and never two lines: left
 /// to macOS's text input, a Flutter field starts one for ⇧ and ⌥ but types
-/// a space for ⌃ (seen in a release build). A phone's Return is Enter
-/// without them (the browser's keydown): it sends there, whatever the
-/// pref (the phone has no such setting). Where Control is the command key
-/// (Linux), Ctrl+Enter is ⌘⏎.
+/// a space for ⌃ (seen in a release build). Where Control is the command
+/// key (Linux), Ctrl+Enter is ⌘⏎.
 bool isSendKey(KeyEvent e) =>
     _isEnter(e) && (enterLines ? cmdPressed() : !_lineModifier);
 
@@ -165,7 +163,7 @@ bool sendNowHeld() =>
 bool isPickKey(KeyEvent e) => _isEnter(e) && !_lineModifier;
 
 /// Whether "Enter starts a new line" applies: its pref ([enterStartsLine]),
-/// never on the phone (the web build), whose Return sends.
+/// never on the phone (the web build).
 bool get enterLines => !kIsWeb && enterStartsLine.value;
 
 /// The key that sends, as the platform writes it ([isSendKey]): ⏎, or ⌘⏎
@@ -230,19 +228,18 @@ String _nextMarker(RegExpMatch item) => switch (item[2]) {
   null => '${item[4]} ',
 };
 
-/// Enter in a box that sends, by [isSendKey]'s rule: [send], or a line
-/// started in [text]; any other key is left to the field.
+/// Enter sends or starts a line by [isSendKey]'s rule. Without a [send]
+/// shortcut (the phone composer), even ⌘⏎ starts a line.
 KeyEventResult enterKey(
   KeyEvent e,
   TextEditingController text,
-  VoidCallback send,
+  VoidCallback? send,
 ) {
-  if (isSendKey(e)) {
+  if (!_isEnter(e)) return KeyEventResult.ignored;
+  if (send != null && isSendKey(e)) {
     send();
-  } else if (isLineKey(e)) {
-    startLine(text);
   } else {
-    return KeyEventResult.ignored;
+    startLine(text);
   }
   return KeyEventResult.handled;
 }

@@ -484,8 +484,8 @@ final Pref<bool> checkSpelling = _plain('checkSpelling', true);
 
 /// Whether Enter starts a line in the boxes that send to an agent or save
 /// a reply, which then send with the command key held (off at first:
-/// Enter sends; `isSendKey`, ADR 0147). The Mac's and Linux's: the phone's
-/// Return always sends.
+/// Enter sends; `isSendKey`, ADR 0147). Desktop only. In the phone composer
+/// Return starts a line and only the buttons send.
 final Pref<bool> enterStartsLine = _plain('enterStartsLine', false);
 
 /// The form a selection copies in with ⌘C, Vim's `y` and the menu's Copy:
