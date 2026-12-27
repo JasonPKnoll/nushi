@@ -73,7 +73,7 @@ func (c *waitedCtx) Done() <-chan struct{} {
 func TestAStartWaitsOutADyingServer(t *testing.T) {
 	folder := t.TempDir()
 	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"),
-		`{"version": "0.0.1", "configurations": [{"name": "web", "runtimeExecutable": "/bin/sh", "port": `+strconv.Itoa(freePort(t))+`}]}`)
+		`{"version": "0.0.1", "configurations": [{"name": "web", "runtimeExecutable": "`+inJSON(fakeServer)+`", "port": `+strconv.Itoa(freePort(t))+`}]}`)
 	hold := make(chan struct{})
 	var spawned atomic.Int32
 	var first *heldProc

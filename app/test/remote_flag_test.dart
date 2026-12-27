@@ -63,6 +63,9 @@ class _Center implements AlertCenter {
   }) async => posted.add((id, chat, title));
 
   @override
+  Future<List<String>> delivered() async => const [];
+
+  @override
   Future<void> withdraw(List<String> ids) async {}
 
   @override

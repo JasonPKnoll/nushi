@@ -47,7 +47,7 @@ func TestTrustsAsFreehandDoes(t *testing.T) {
 		t.Error("trusted with no config")
 	}
 	testcheck.Write(t, filepath.Join(fh, "config.json"),
-		`{"projects": {"`+resolvedRepo+`": "trusted", "`+resolvedPlain+`": "untrusted"}}`)
+		`{"projects": {"`+testcheck.InJSON(resolvedRepo)+`": "trusted", "`+testcheck.InJSON(resolvedPlain)+`": "untrusted"}}`)
 	for folder, want := range map[string]bool{
 		repo: true, sub: true, filepath.Join(link, "a", "b"): true,
 		plain: false, home: false,
@@ -58,7 +58,7 @@ func TestTrustsAsFreehandDoes(t *testing.T) {
 	}
 	// A non-git folder trusts itself when recorded as trusted.
 	testcheck.Write(t, filepath.Join(fh, "config.json"),
-		`{"projects": {"`+resolvedPlain+`": "trusted"}}`)
+		`{"projects": {"`+testcheck.InJSON(resolvedPlain)+`": "trusted"}}`)
 	if !Trusts(plain) || Trusts(repo) {
 		t.Error("plain folder trust didn't match")
 	}

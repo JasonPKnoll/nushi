@@ -1,13 +1,11 @@
 package chats
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // While the assistant is off, as at the start, no list has its chat: the
@@ -16,8 +14,7 @@ import (
 // usage report (Hidden). Turned on, it is listed like any chat; off
 // again, it goes again.
 func TestTheAssistantsChatIsHiddenWhileOff(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, _, a := newAssistant(t, Options{Copies: store})
 	other := startChat(t, svc, t.TempDir())
 	for _, c := range []*chat{a, other} {
@@ -79,8 +76,7 @@ func TestTheAssistantsSessionsAreItsChats(t *testing.T) {
 // with the assistant's conversation up to it: it is hidden with the
 // assistant's chat while the assistant is off.
 func TestTheAssistantsSideChatsGoWithIt(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, _, a := newAssistantOn(t, Options{Copies: store}, &fakeAgent{numberSessions: true})
 	svc.ShowAssistant(true)
 	testcheck.NoErr(t, svc.Prompt(t.Context(), a.id, model.Message{Text: "hello"}, SendIdle))

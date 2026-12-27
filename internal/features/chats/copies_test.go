@@ -21,6 +21,23 @@ import (
 	"github.com/afrase/nushi/internal/transcripts"
 )
 
+// newCopies is a store of transcript copies in a temp folder, closed as
+// the test ends, after the service it is given to: Windows removes no
+// folder a store still holds.
+func newCopies(t *testing.T) *transcripts.Store {
+	t.Helper()
+	return copiesAt(t, filepath.Join(t.TempDir(), "transcripts"))
+}
+
+// copiesAt is newCopies in dir.
+func copiesAt(t *testing.T, dir string) *transcripts.Store {
+	t.Helper()
+	store, err := transcripts.Open(dir)
+	testcheck.NoErr(t, err)
+	t.Cleanup(func() { _ = store.Close() })
+	return store
+}
+
 // newCopyingChat is newChat with copies of transcripts kept in a temp
 // folder, while on says so.
 func newCopyingChat(t *testing.T) (*Service, *fakeAgent, *chat, *transcripts.Store, *atomic.Bool) {
@@ -29,8 +46,7 @@ func newCopyingChat(t *testing.T) (*Service, *fakeAgent, *chat, *transcripts.Sto
 	if err := json.Unmarshal([]byte(claudeSession), &agent.session); err != nil {
 		t.Fatal(err)
 	}
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	on := &atomic.Bool{}
 	on.Store(true)
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}}, Options{Scratch: t.TempDir(), Copies: store, CopiesOn: on.Load})
@@ -186,8 +202,7 @@ func (f *failingCopies) Replace(chat string, items []model.Item) error {
 func TestFailedCopyWriteIsTriedAgain(t *testing.T) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	copies := &failingCopies{Store: store}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}}, Options{Scratch: t.TempDir(), Copies: copies, CopiesOn: func() bool { return true }})
 	t.Cleanup(svc.Close)
@@ -221,8 +236,7 @@ func TestFailedCopyWriteIsTriedAgain(t *testing.T) {
 // read-only, its transcript the copy, the notice last. Clearing the copy
 // keeps it, marked.
 func TestExpiredChatKeptForItsCopy(t *testing.T) {
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	svc, _, sessions, ev := goneService(t, errNotFound, always, model.ChatRecord{Title: "Old work", Updated: time.Now()}, Options{Copies: store}) // in use: it reopens when shown
 	testcheck.NoErr(t, store.Append("c", []model.Item{{ID: "item-1", Kind: model.UserMessage, Text: "one"}, {ID: "m1", Kind: model.AgentMessage, Text: "a"}}, []string{"", "item-1"}))
 
@@ -305,8 +319,7 @@ func TestListAndClearCopies(t *testing.T) {
 // this test 10 s).
 func TestListCopiesAtScale(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "transcripts")
-	store, err := transcripts.Open(dir)
-	testcheck.NoErr(t, err)
+	store := copiesAt(t, dir)
 	svc := newService(t, nil, Options{Scratch: t.TempDir(), Copies: store})
 	const n, kinds = 5000, 20
 	var sessions []model.ChatRecord
@@ -345,8 +358,7 @@ func TestListCopiesAtScale(t *testing.T) {
 func TestCopiesClearThemselves(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "transcripts")
-		store, err := transcripts.Open(dir)
-		testcheck.NoErr(t, err)
+		store := copiesAt(t, dir)
 		for _, id := range []string{"OLD", "NEW"} {
 			testcheck.NoErr(t, store.Append(id, []model.Item{{ID: "m", Kind: model.AgentMessage, Text: id}}, []string{""}))
 		}

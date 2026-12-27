@@ -27,6 +27,17 @@ func open(t *testing.T) (*Store, string) {
 	return s, dir
 }
 
+// reopen opens the store at dir again, as the daemon's next start does,
+// and closes it as the test ends: Windows removes no folder a store
+// still holds.
+func reopen(t *testing.T, dir string) *Store {
+	t.Helper()
+	s, err := Open(dir)
+	testcheck.NoErr(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
+
 func ids(items []model.Item) string {
 	var out []string
 	for _, it := range items {
@@ -83,12 +94,12 @@ func TestAppendReadBack(t *testing.T) {
 		t.Errorf("%d image files", len(pics))
 	}
 	for _, p := range []string{filepath.Join(dir, "CHAT", itemsFile), filepath.Join(dir, "CHAT", imagesDir, pics[0].Name())} {
-		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		if fi, _ := os.Stat(p); testcheck.ModeBits && fi.Mode().Perm() != 0o600 {
 			t.Errorf("%s is %v", p, fi.Mode())
 		}
 	}
 	for _, p := range []string{dir, filepath.Join(dir, "CHAT"), filepath.Join(dir, "CHAT", imagesDir)} {
-		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o700 {
+		if fi, _ := os.Stat(p); testcheck.ModeBits && fi.Mode().Perm() != 0o700 {
 			t.Errorf("%s is %v", p, fi.Mode())
 		}
 	}
@@ -231,8 +242,7 @@ func TestCrashMidWrite(t *testing.T) {
 	if got := ids(read(t, s, "C")); got != "a=A" {
 		t.Fatalf("after the crash: %s", got)
 	}
-	s2, err := Open(dir) // the daemon again
-	testcheck.NoErr(t, err)
+	s2 := reopen(t, dir) // the daemon again
 	add(t, s2, "C", "a", msg("b", "B"))
 	if got := ids(read(t, s2, "C")); got != "a=A b=B" {
 		t.Fatalf("written after the crash: %s", got)
@@ -247,8 +257,7 @@ func TestCrashMidWrite(t *testing.T) {
 	for _, p := range []string{tmp, half, oldTmp, oldHalf} {
 		testcheck.NoErr(t, os.WriteFile(p, []byte("half"), 0o600))
 	}
-	_, err = Open(dir)
-	testcheck.NoErr(t, err)
+	reopen(t, dir)
 	if got := ids(read(t, s2, "C")); got != "a=A b=B" {
 		t.Fatalf("after the clean-up: %s", got)
 	}
@@ -273,8 +282,7 @@ func TestCrashMidLongWrite(t *testing.T) {
 		testcheck.NoErr(t, err)
 		testcheck.NoErr(t, f.Close())
 	}
-	s2, err := Open(dir)
-	testcheck.NoErr(t, err)
+	s2 := reopen(t, dir)
 	add(t, s2, "C", "a", msg("c", "C"))
 	add(t, s2, "D", "", msg("d", "D"))
 	if got := ids(read(t, s2, "C")); got != "a=A c=C" {
@@ -461,9 +469,7 @@ func TestPickAndWriteBackReadLittle(t *testing.T) {
 		afters[i] = items[i-1].ID
 	}
 	testcheck.NoErr(t, s.Append("BIG", items, afters))
-	s2, err := Open(dir) // the daemon's next start: the copy's end not yet checked
-	testcheck.NoErr(t, err)
-	t.Cleanup(func() { _ = s2.Close() })
+	s2 := reopen(t, dir) // the daemon's next start: the copy's end not yet checked
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	found, foundAfter := picked(t, s2, "BIG", pending)

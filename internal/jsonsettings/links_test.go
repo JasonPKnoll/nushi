@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // layout makes a folder's files and links: "name": "text" a file (0600),
@@ -118,6 +120,9 @@ func TestEditInRefuses(t *testing.T) {
 		{"a read-only folder, a writable file", map[string]string{".pig/mcp.json": `{"k": 1}`}, ".pig/",
 			"/.pig can't be written: Nushi leaves it as it is", "wrote it in place"},
 	} {
+		if strings.HasSuffix(c.mode, "/") && !testcheck.ModeBits {
+			continue // Windows keeps a folder's read-only attribute but never refuses a write for it
+		}
 		base := t.TempDir()
 		layout(t, base, c.files)
 		if c.mode != "" {
@@ -131,7 +136,7 @@ func TestEditInRefuses(t *testing.T) {
 			}
 		}
 		created, err := EditIn(base, filepath.Join(".pig", "mcp.json"), setK)
-		if err == nil || !strings.HasSuffix(err.Error(), c.said) || !strings.HasPrefix(err.Error(), base) || created {
+		if err == nil || !strings.HasSuffix(err.Error(), filepath.FromSlash(c.said)) || !strings.HasPrefix(err.Error(), base) || created {
 			t.Errorf("%s: %v, created %v (PiG: %s)", c.name, err, created, c.real)
 		}
 		if _, err := os.Lstat(filepath.Join(base, "nowhere")); err == nil {
@@ -301,7 +306,7 @@ func TestEditTextRefusesWhatEditRefuses(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("a new file: %v, created %v", err, created)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "new", "config.toml")); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(filepath.Join(dir, "new", "config.toml")); err != nil || (testcheck.ModeBits && fi.Mode().Perm() != 0o600) {
 		t.Errorf("a new file's mode: %v", err)
 	}
 }
@@ -335,7 +340,7 @@ func TestEditTextInStaysInTheFolder(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(base, "shared.toml")); string(b) != "k = 1\nj = 2\n" {
 		t.Errorf("the link's target is %q", b)
 	}
-	if fi, _ := os.Stat(filepath.Join(base, "shared.toml")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(base, "shared.toml")); testcheck.ModeBits && fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", fi.Mode())
 	}
 	for _, dir := range []string{"out", "dir"} {
@@ -355,7 +360,7 @@ func TestEditTextInStaysInTheFolder(t *testing.T) {
 		t.Fatalf("a new file: %v, created %v", err, created)
 	}
 	for path, want := range map[string]os.FileMode{name("fresh"): 0o644, filepath.Join("fresh", ".codex"): 0o755} {
-		if fi, err := os.Stat(filepath.Join(base, path)); err != nil || fi.Mode().Perm() != want {
+		if fi, err := os.Stat(filepath.Join(base, path)); err != nil || (testcheck.ModeBits && fi.Mode().Perm() != want) {
 			t.Errorf("%s: %v, %v", path, fi.Mode(), err)
 		}
 	}

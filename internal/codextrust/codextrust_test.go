@@ -32,7 +32,7 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 		}
 		var got []string
 		for _, r := range runs {
-			got = append(got, strings.TrimPrefix(r.File, repo)+" "+r.What+": "+r.Command)
+			got = append(got, filepath.ToSlash(strings.TrimPrefix(r.File, repo))+" "+r.What+": "+r.Command)
 		}
 		return strings.Join(got, "\n")
 	}
@@ -70,11 +70,12 @@ func TestWhatAFolderRunsAndWhoTrustsIt(t *testing.T) {
 		t.Error("a changed rules file didn't ask again")
 	}
 
-	testcheck.Write(t, filepath.Join(home, "config.toml"), "[projects.\""+repo+"\"]\ntrust_level = \"untrusted\"\n")
+	escaped := strings.ReplaceAll(repo, `\`, `\\`) // in a TOML basic string, as Codex's key
+	testcheck.Write(t, filepath.Join(home, "config.toml"), "[projects.\""+escaped+"\"]\ntrust_level = \"untrusted\"\n")
 	if trusted(repo) {
 		t.Error("an untrusted record trusted it")
 	}
-	testcheck.Write(t, filepath.Join(home, "config.toml"), "model = \"m\"\n[projects.\""+repo+"\"]\ntrust_level = \"trusted\"\n")
+	testcheck.Write(t, filepath.Join(home, "config.toml"), "model = \"m\"\n[projects.\""+escaped+"\"]\ntrust_level = \"trusted\"\n")
 	if !trusted(repo) || !trusted(sub) {
 		t.Error("Codex's trust of the repository didn't count, for it or a folder in it")
 	}
@@ -102,12 +103,15 @@ func TestTheKeyCoversWhatTheCardShows(t *testing.T) {
 	if tr.Key(folder) == key {
 		t.Error("a change past the card's cap kept the key")
 	}
-	for name, makeOdd := range map[string]func(path string) error{
+	odds := map[string]func(path string) error{
 		"link to a folder": func(p string) error { return os.Symlink(t.TempDir(), p) },
 		"link to a file":   func(p string) error { return os.Symlink(big, p) },
-		"unreadable file":  func(p string) error { return os.WriteFile(p, []byte("x"), 0o000) },
-		"fifo":             func(p string) error { return exec.Command("mkfifo", p).Run() },
-	} {
+	}
+	if testcheck.ModeBits { // Windows has no fifo, nor a mode that refuses a read
+		odds["unreadable file"] = func(p string) error { return os.WriteFile(p, []byte("x"), 0o000) }
+		odds["fifo"] = func(p string) error { return exec.Command("mkfifo", p).Run() }
+	}
+	for name, makeOdd := range odds {
 		odd := filepath.Join(folder, ".codex", "odd")
 		if err := makeOdd(odd); err != nil {
 			t.Fatal(err)

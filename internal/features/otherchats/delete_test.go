@@ -32,14 +32,14 @@ func TestChatsDelete(t *testing.T) {
 	f.holds = map[string]error{"old": errWorking}
 	f.stays = map[string]model.DeletedChat{
 		"gone":   {Files: 3},
-		"review": {Note: "its agent keeps its own history of it", Worktrees: []model.Worktree{{Path: "/work/shop-wt/cart", Branch: "nushi/cart"}, {Path: "/work/shop-wt/till"}}},
+		"review": {Note: "its agent keeps its own history of it", Worktrees: []model.Worktree{{Path: testcheck.Abs("/work/shop-wt/cart"), Branch: "nushi/cart"}, {Path: testcheck.Abs("/work/shop-wt/till")}}},
 	}
 	f.records = append(f.records,
-		model.ChatRecord{ID: "photos", Agent: "claude", Title: "Cart photos", Folder: "/work/shop-wt/cart/photos", Archived: true},
-		model.ChatRecord{ID: "till", Agent: "claude", Title: "Till", Folder: "/work/shop-wt/cart", Done: true})
+		model.ChatRecord{ID: "photos", Agent: "claude", Title: "Cart photos", Folder: testcheck.Abs("/work/shop-wt/cart/photos"), Archived: true},
+		model.ChatRecord{ID: "till", Agent: "claude", Title: "Till", Folder: testcheck.Abs("/work/shop-wt/cart"), Done: true})
 	text, err := callAs(t, s, caller, deleteTool, `{"ids":["review","gone","till","old","caller","helper","nobody"]}`)
 	testcheck.NoErr(t, err)
-	want := `{"deleted":[{"id":"review","title":"Cart review","note":"its agent keeps its own history of it","worktrees":[{"path":"/work/shop-wt/cart","branch":"nushi/cart","used_by":["Cart photos"]},{"path":"/work/shop-wt/till"}]},` +
+	want := `{"deleted":[{"id":"review","title":"Cart review","note":"its agent keeps its own history of it","worktrees":[{"path":` + jsonAbs("/work/shop-wt/cart") + `,"branch":"nushi/cart","used_by":["Cart photos"]},{"path":` + jsonAbs("/work/shop-wt/till") + `}]},` +
 		`{"id":"gone","title":"Archived work","files":3},{"id":"till","title":"Till","unread":true}],` +
 		`"left":[{"id":"old","title":"Fix the footer","why":"it is working"},{"id":"caller","title":"Plan the release","why":"that is this chat"},` +
 		`{"id":"helper","title":"Assistant","why":"the assistant's chat stays as it is"},{"id":"nobody","why":"no chat has this id: chats_list lists them"}]}`

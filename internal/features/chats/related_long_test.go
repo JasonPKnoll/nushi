@@ -12,7 +12,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // A command longer than an item's Input keeps (issue #126): the related
@@ -138,8 +137,7 @@ func TestRelatedALongCommandFromTheCopy(t *testing.T) {
 	repo, f := fakeRepo(t)
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
-	store, err := transcripts.Open(filepath.Join(t.TempDir(), "transcripts"))
-	testcheck.NoErr(t, err)
+	store := newCopies(t)
 	copies := &pickCounter{Copies: store}
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude"}, Launch: agent.launch}},
 		Options{Scratch: t.TempDir(), Copies: copies, Worktrees: f})

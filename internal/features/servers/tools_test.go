@@ -145,7 +145,7 @@ func TestTheCardsCommandIsWhatRuns(t *testing.T) {
 	p := freePort(t)
 	s, _, folder := setup(t, `{"name": "web", "runtimeExecutable": "$SERVER", "runtimeArgs": ["--port", "`+strconv.Itoa(p)+`", "it's"], "env": {"MODE": "dev x"}}`)
 	set, _ := agentTools(s)
-	want := "MODE='dev x' " + fakeServer + " --port " + strconv.Itoa(p) + ` 'it'\''s'`
+	want := "MODE='dev x' " + quote(fakeServer) + " --port " + strconv.Itoa(p) + ` 'it'\''s'`
 	got, ask := s.Command("c", "WEB")
 	if got != want {
 		t.Errorf("Command = %q, want %q", got, want)
@@ -174,7 +174,7 @@ func TestTheCardsCommandIsWhatRuns(t *testing.T) {
 func launchFile(t *testing.T, folder string, configurations ...string) {
 	t.Helper()
 	testcheck.Write(t, filepath.Join(folder, ".agents", "launch.json"),
-		`{"configurations": [`+strings.ReplaceAll(strings.Join(configurations, ","), "$SERVER", fakeServer)+`]}`)
+		`{"configurations": [`+strings.ReplaceAll(strings.Join(configurations, ","), "$SERVER", inJSON(fakeServer))+`]}`)
 }
 
 // Each ask holds only the start it was allowed for: two asks of one name

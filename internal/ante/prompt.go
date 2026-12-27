@@ -5,13 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
 	acp "github.com/afrase/acp-go/unstable"
 
+	"github.com/afrase/nushi/internal/fileurl"
 	"github.com/afrase/nushi/internal/imagefit"
 	"github.com/afrase/nushi/internal/openflag"
 	"github.com/afrase/nushi/internal/toolcall"
@@ -51,7 +51,7 @@ func flatten(blocks []acp.ContentBlock, dir func() (string, error), fill context
 			}
 			b.WriteString(block.Text.Text)
 		case block.ResourceLink != nil:
-			if path, ok := filePath(block.ResourceLink.URI); ok {
+			if path, ok := fileurl.Path(block.ResourceLink.URI); ok {
 				token(mention(path))
 			} else {
 				token(block.ResourceLink.URI)
@@ -72,14 +72,6 @@ func flatten(blocks []acp.ContentBlock, dir func() (string, error), fill context
 		prevText = block.Text != nil
 	}
 	return strings.TrimRight(b.String(), " "), over, nil
-}
-
-func filePath(uri string) (string, bool) {
-	u, err := url.Parse(uri)
-	if err != nil || u.Scheme != "file" || u.Path == "" {
-		return "", false
-	}
-	return u.Path, true
 }
 
 // mention is an `@path` Ante reads as one token: whitespace escaped.

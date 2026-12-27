@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -75,7 +76,11 @@ func TestProcessLines(t *testing.T) {
 	}
 	_ = a.Close() // the log says how it ended
 	waitLog(t, b, `msg="agent exited"`)
-	if got := b.String(); !strings.Contains(got, "signal=SIGKILL") || !strings.Contains(got, "stopped=true") {
+	killed := "signal=SIGKILL"
+	if runtime.GOOS == "windows" {
+		killed = "code=1" // a process ended on Windows has an exit code alone
+	}
+	if got := b.String(); !strings.Contains(got, killed) || !strings.Contains(got, "stopped=true") {
 		t.Errorf("got\n%s", got)
 	}
 }
@@ -95,6 +100,9 @@ echo eof >&2`
 // An agent stopped by signal gets SIGTERM, its input open until it has
 // exited of its own accord; any other sees only its input close.
 func TestStopBySignal(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a stop by signal is SIGTERM's, which Windows hasn't: its processes are ended, not signalled")
+	}
 	log, b := newLog(slog.LevelDebug)
 	a, err := Start(exec.Command("sh", "-c", untilInputCloses), quiet{}, log)
 	if err != nil {
@@ -134,6 +142,9 @@ func TestStopBySignal(t *testing.T) {
 // An agent that ignores the signal is killed once grace is over, as one
 // that ignores its input closing is.
 func TestStopBySignalIgnored(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a stop by signal is SIGTERM's, which Windows hasn't: its processes are ended, not signalled")
+	}
 	log, b := newLog(slog.LevelDebug)
 	a, err := Start(exec.Command("sh", "-c", "trap '' TERM; echo ready >&2; sleep 30"), quiet{}, log)
 	if err != nil {

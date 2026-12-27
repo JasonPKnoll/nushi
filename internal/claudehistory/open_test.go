@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 
 // A record counts while its process runs and started when it says.
 func TestOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix's records and processes (pid 1, true, sleep): TestOpenWindows has Windows's")
+	}
 	dir := t.TempDir()
 	me := os.Getpid()
 	start, ok := started(me)

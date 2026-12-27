@@ -433,6 +433,11 @@ class _MenuState extends State<Menu> {
     onKeyEvent: _onKey,
     child: MenuAnchor(
       controller: _menu,
+      // Flutter positions a menu above the keyboard, but gives it the
+      // whole screen to grow into. Let long menus scroll above it too.
+      reservedPadding: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? MediaQuery.viewInsetsOf(context) + MediaQuery.paddingOf(context)
+          : null,
       style: widget.above
           ? const MenuStyle(alignment: AlignmentDirectional.topStart)
           : null,
@@ -681,25 +686,33 @@ Widget _row(
       : null;
   // Narrower on a narrow screen (the phone's), so the menu fits on it.
   final screen = MediaQuery.sizeOf(context).width;
+  final words = Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: e.label,
+          style: theme.ui(color, weight: FontWeight.w400),
+        ),
+        if (e.detail.isNotEmpty && e.submenu == null)
+          TextSpan(
+            text: '   ${e.detail}',
+            style: theme.ui(t.textMuted, size: 12, weight: FontWeight.w400),
+          ),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
   Widget label = ConstrainedBox(
     constraints: BoxConstraints(maxWidth: max(120, min(380, screen - 150))),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: e.label,
-            style: theme.ui(color, weight: FontWeight.w400),
-          ),
-          if (e.detail.isNotEmpty && e.submenu == null)
-            TextSpan(
-              text: '   ${e.detail}',
-              style: theme.ui(t.textMuted, size: 12, weight: FontWeight.w400),
-            ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
+    // The phone’s + menu keeps action names whole at large text sizes.
+    child: largeIcons && e.detail.isEmpty && TouchTargets.of(context)
+        ? FittedBox(
+            alignment: AlignmentDirectional.centerStart,
+            fit: BoxFit.scaleDown,
+            child: words,
+          )
+        : words,
   );
   if (e.pill.isNotEmpty) {
     label = Row(

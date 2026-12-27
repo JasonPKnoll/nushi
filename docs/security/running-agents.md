@@ -9,14 +9,17 @@
 Agent CLIs run with your rights and login environment, including secrets. Deshi runs inside the daemon and uses that environment for commands.
 
 - **Reads:** At startup before serving requests, the daemon reads the login environment and finds CLIs on `PATH`.
+  - Ante's, when it isn't on `PATH`, from `$ANTE_HOME/bin` or `~/.ante/bin`, and Antigravity's from `~/.local/bin`. On Windows those are looked for with one of `PATHEXT`'s extensions (`ante.exe`, `agy.exe`; a `.cmd` runs under the batch file rules).
 - **Runs:** Your shell runs its configuration with `-l -i -c`. Until the first successful read, a parallel `-l -c` supplies a fallback.
   - Discovery runs `--version`, `claude auth status` and `freehand acp --help` as you.
+  - A bare version run (`agentproc.Bare`) has only `PATH` and the variables it sets: PiG's with a throwaway home, Antigravity's with your home. On Windows it also keeps `PATHEXT`, `SystemDrive`, `windir` and `ComSpec`, where Windows' own folders and programs are, and `os/exec` adds `SystemRoot`. `USERPROFILE` names the run's home too: the throwaway one for PiG, yours for Antigravity.
   - MCP servers and Skills reuse results while the resolved path, modification time and size match. The cache controls page listings only. Chat startup checks independently.
 - **Writes:** The daemon applies profile and rc variable additions and removals to its own environment and child processes.
   - It leaves your shell config and variables alone. On Mac and Linux it also adopts the shell's `umask` and soft open-files limit.
 - **Sends:** Values stay in daemon and agent memory. DEBUG logs include variable names only. The API reports the shell, completion time and any failure reason.
   - The inherited agent environment excludes `NUSHI_*` and `NUSHID_*`, including tools keys. The chat folder passes as `cwd`.
 - **Limits:** After 5 s Nushi kills the shell and its children. Agent discovery gets 10 s.
+- **Not covered:** On Windows PiG's bare run can still find your real AppData and Documents through the shell's known folders, which don't read the environment.
 - **See:** [ADR 0037](../adr/0037-agents-you-set-up.md), [ADR 0048](../adr/0048-agents-start-with-the-login-shells-environment.md).
 
 ### Agents messaging other chats
@@ -39,7 +42,8 @@ Nushi no longer uses `npm ci` to install Node adapters.
 
 - **Writes:** Nothing to `<data>/agents`. Nushi leaves that folder intact.
 - **Runs:** Nothing from that folder.
-- **Limits:** v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
+- **Limits:** This holds on Windows too, which never had an install: the old installer refused it there for lack of a sandbox ([ADR 0181](../adr/0181-nushi-installs-nothing-for-an-agent-on-windows.md)).
+  - v0.66.0 still expects codex-acp there ([ADR 0108](../adr/0108-beta-versions.md)). You can remove the old adapters once you stop using releases before v0.67.0. A custom `NUSHI_DATA` may contain an unrelated `agents` folder.
 - **See:** [ADR 0066](../adr/0066-claude-through-nushis-go-agent.md) for Claude's adapter, used until 2026-11-04. [ADR 0142](../adr/0142-codex-through-nushis-go-agent.md) for Codex's, used until 2026-12-07.
 
 ## What agents send
@@ -300,6 +304,8 @@ Only `claudeacp` calls the `claudeagent` control protocol.
 - **Runs:** Nushi finds and starts your `opencode acp` (2.0.0 or newer) like other CLIs. Its child server uses 127.0.0.1 with a random port and password.
   - Stop sends SIGTERM (`agentproc.StopBySignal`). After exit or the grace period, Nushi closes input and kills the group.
   - Closing input first would leave shell commands running unsupervised. Stopping or sleeping a chat also stops background commands. Nushi cannot list or stop them individually.
+  - Windows has no SIGTERM, so Stop closes input at once. Nushi identifies opencode by its pid and creation time, even if it has already exited. It kills the processes left in that tree, including orphans and children the daemon's job reports during shutdown. It waits for their handles to signal for the rest of the grace period, at least 3 s, and logs a warning if it cannot confirm they have exited. Close, which kills opencode at the daemon's shutdown or a failed start, ends its tree the same way ([ADR 0133](../adr/0133-windows-reads-listeners-and-memory-and-binds-commands-to-a-job.md)'s amendment of 2026-12-27).
+  - On Windows, a process started with `CREATE_BREAKAWAY_FROM_JOB`, or one whose start the job did not report, survives the stop.
 - **Reads:** Only a running opencode lists, loads, forks or permanently removes sessions. Moves use its CLI as above. Nushi never reads `opencode.db`, which holds sessions and sign-ins.
 - **Writes:** The tools key travels over stdin in `session/new`, `session/load` or `session/resume`. In 2.4.3 only the environment of `nushid tools-mcp`, a child of `opencode serve`, held the key. No opencode file contained it.
 - **Sends:** Every session gets Nushi's MCP server ([ADR 0068](../adr/0068-an-agent-opens-a-preview.md), 2026-12-08). Scripts in `execute` call tools without individual prompts.

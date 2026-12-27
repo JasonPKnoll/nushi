@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/afrase/nushi/internal/model"
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 type fakeConfig struct {
@@ -67,7 +68,7 @@ func TestListMergesTheCheck(t *testing.T) {
 		checked: []model.MCPServer{{Name: "a", State: "connected"}, {Name: "plugin:x:y", Scope: "plugin", State: "failed"},
 			{Name: "managed", State: "connected"}},
 	}, nil)
-	got, checkErr, err := svc.List(context.Background(), "/f", true)
+	got, checkErr, err := svc.List(context.Background(), testcheck.Abs("/f"), true)
 	if err != nil || checkErr != nil {
 		t.Fatal(err, checkErr)
 	}
@@ -91,20 +92,20 @@ func TestEditKeepsMaskedValuesAndPutsTheOldOneBack(t *testing.T) {
 	cfg := &fakeConfig{files: []model.MCPServer{{Name: "s", Scope: "local", Config: `{"command":"x","env":{"K":"secret"}}`}}}
 	var notified []string
 	svc := New("claude", cfg, func(_ string, affected func(string) bool) {
-		for _, f := range []string{"/repo", "/repo/sub", "/other"} {
+		for _, f := range []string{testcheck.Abs("/repo"), testcheck.Abs("/repo/sub"), testcheck.Abs("/other")} {
 			if affected(f) {
 				notified = append(notified, f)
 			}
 		}
 	})
 	ctx := context.Background()
-	if err := svc.Edit(ctx, "/repo", "local", "s", `{"command":"x","env":{"K":"••••"}}`); err != nil {
+	if err := svc.Edit(ctx, testcheck.Abs("/repo"), "local", "s", `{"command":"x","env":{"K":"••••"}}`); err != nil {
 		t.Fatal(err) // sent back as shown
 	}
-	if err := svc.Edit(ctx, "/repo", "local", "s", `{"command":"y","env":{"K":"typed","N":"new"}}`); err != nil {
+	if err := svc.Edit(ctx, testcheck.Abs("/repo"), "local", "s", `{"command":"y","env":{"K":"typed","N":"new"}}`); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Edit(ctx, "/repo", "local", "s", `{"command":"bad"}`); err == nil {
+	if err := svc.Edit(ctx, testcheck.Abs("/repo"), "local", "s", `{"command":"bad"}`); err == nil {
 		t.Fatal("a refused config should fail the edit")
 	}
 	want := []string{
@@ -115,7 +116,7 @@ func TestEditKeepsMaskedValuesAndPutsTheOldOneBack(t *testing.T) {
 	if strings.Join(cfg.calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(cfg.calls, "\n"), strings.Join(want, "\n"))
 	}
-	if strings.Join(notified, " ") != "/repo /repo/sub /repo /repo/sub" {
+	if strings.Join(notified, " ") != strings.Join([]string{testcheck.Abs("/repo"), testcheck.Abs("/repo/sub"), testcheck.Abs("/repo"), testcheck.Abs("/repo/sub")}, " ") {
 		t.Errorf("notified %v, want the repo's chats once per edit", notified)
 	}
 }
@@ -138,10 +139,10 @@ func TestEditIsOneChangeWhereTheAgentCan(t *testing.T) {
 	cfg := &replacingConfig{fakeConfig{files: []model.MCPServer{{Name: "s", Scope: "user", Config: `{"command":"x","env":{"K":"secret"}}`}}}}
 	svc := New("ante", cfg, nil)
 	ctx := context.Background()
-	if err := svc.Edit(ctx, "/repo", "user", "s", `{"command":"x","env":{"K":"••••"}}`); err != nil {
+	if err := svc.Edit(ctx, testcheck.Abs("/repo"), "user", "s", `{"command":"x","env":{"K":"••••"}}`); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Edit(ctx, "/repo", "user", "s", `{"command":"bad"}`); err == nil {
+	if err := svc.Edit(ctx, testcheck.Abs("/repo"), "user", "s", `{"command":"bad"}`); err == nil {
 		t.Fatal("a refused config should fail the edit")
 	}
 	want := []string{`replace s {"command":"x","env":{"K":"secret"}}`, `replace s {"command":"bad"}`}
@@ -154,12 +155,12 @@ func TestRemoveRefusesWhatIsntAServer(t *testing.T) {
 	cfg := &fakeConfig{}
 	svc := New("claude", cfg, nil)
 	for _, c := range []struct{ folder, scope, name string }{
-		{"/repo", "user", "-s user"},
-		{"/repo", "user", "-x"},
-		{"/repo", "local", "../x"},
+		{testcheck.Abs("/repo"), "user", "-s user"},
+		{testcheck.Abs("/repo"), "user", "-x"},
+		{testcheck.Abs("/repo"), "local", "../x"},
 		{"repo", "local", "s"},
-		{"/repo/../etc", "local", "s"},
-		{"/repo", "plugin", "s"},
+		{testcheck.Abs("/repo/../etc"), "local", "s"},
+		{testcheck.Abs("/repo"), "plugin", "s"},
 	} {
 		if err := svc.Remove(context.Background(), c.folder, c.scope, c.name); err == nil {
 			t.Errorf("Remove(%q, %q, %q) was let through", c.folder, c.scope, c.name)
@@ -221,7 +222,7 @@ func decoded(s string) map[string]any {
 }
 
 func TestAChangeReachesTheChatsItAffects(t *testing.T) {
-	folders := []string{"/r", "/r/sub", "/other", "/rx"}
+	folders := []string{testcheck.Abs("/r"), testcheck.Abs("/r/sub"), testcheck.Abs("/other"), testcheck.Abs("/rx")}
 	var reached []string
 	svc := New("claude", &fakeConfig{}, func(_ string, affected func(string) bool) {
 		reached = nil
@@ -232,8 +233,8 @@ func TestAChangeReachesTheChatsItAffects(t *testing.T) {
 		}
 	})
 	ctx := context.Background()
-	for scope, want := range map[string][]string{"user": folders, "local": {"/r", "/r/sub"}, "project": {"/r", "/r/sub"}} {
-		if err := svc.Add(ctx, "/r", scope, "s", `{"command":"x"}`); err != nil {
+	for scope, want := range map[string][]string{"user": folders, "local": {testcheck.Abs("/r"), testcheck.Abs("/r/sub")}, "project": {testcheck.Abs("/r"), testcheck.Abs("/r/sub")}} {
+		if err := svc.Add(ctx, testcheck.Abs("/r"), scope, "s", `{"command":"x"}`); err != nil {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(reached, want) {
@@ -253,14 +254,14 @@ func (folderConfig) OwnFolderOnly() bool { return true }
 func TestAFolderOnlyChangeTellsTheFolder(t *testing.T) {
 	var reached []string
 	svc := New("pig", &folderConfig{}, func(_ string, affected func(string) bool) {
-		for _, f := range []string{"/r", "/r/sub", "/rx"} {
+		for _, f := range []string{testcheck.Abs("/r"), testcheck.Abs("/r/sub"), testcheck.Abs("/rx")} {
 			if affected(f) {
 				reached = append(reached, f)
 			}
 		}
 	})
-	noErr(t, svc.Add(context.Background(), "/r", "project", "s", `{"command":"x"}`))
-	if !reflect.DeepEqual(reached, []string{"/r"}) {
+	noErr(t, svc.Add(context.Background(), testcheck.Abs("/r"), "project", "s", `{"command":"x"}`))
+	if !reflect.DeepEqual(reached, []string{testcheck.Abs("/r")}) {
 		t.Errorf("reached %v", reached)
 	}
 }
@@ -277,7 +278,7 @@ func TestAnEditOutlivesTheApp(t *testing.T) {
 	cfg := &fakeConfig{files: []model.MCPServer{{Name: "s", Scope: "user", Config: `{"command":"x"}`}}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := New("claude", cfg, nil).Edit(ctx, "/repo", "user", "s", `{"command":"y"}`); err != nil {
+	if err := New("claude", cfg, nil).Edit(ctx, testcheck.Abs("/repo"), "user", "s", `{"command":"y"}`); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"remove s", `add s {"command":"y"}`}; !reflect.DeepEqual(cfg.calls, want) {
@@ -290,7 +291,7 @@ func TestAnEditOutlivesTheApp(t *testing.T) {
 func TestTheCheckGoesToTheUnshadowedServer(t *testing.T) {
 	svc := New("claude", &fakeConfig{files: []model.MCPServer{{Name: "github", Scope: "user"}, {Name: "github", Scope: "project", Shadowed: true}},
 		checked: []model.MCPServer{{Name: "github", State: "connected"}}}, nil)
-	got, _, _ := svc.List(context.Background(), "/f", true)
+	got, _, _ := svc.List(context.Background(), testcheck.Abs("/f"), true)
 	if got[0].Shadowed || got[0].State != "connected" || !got[1].Shadowed || got[1].State == "connected" {
 		t.Errorf("user %+v, project %+v", got[0], got[1])
 	}
@@ -302,7 +303,7 @@ func TestSetOnGoesByScope(t *testing.T) {
 	cfg := &fakeConfig{files: []model.MCPServer{{Name: "web", Scope: "user"}, {Name: "web", Scope: "local"}}}
 	var reached []string
 	svc := New("claude", cfg, func(_ string, affected func(string) bool) {
-		for _, f := range []string{"/p", "/p/sub", "/q"} {
+		for _, f := range []string{testcheck.Abs("/p"), testcheck.Abs("/p/sub"), testcheck.Abs("/q")} {
 			if affected(f) {
 				reached = append(reached, f)
 			}
@@ -310,25 +311,25 @@ func TestSetOnGoesByScope(t *testing.T) {
 	})
 	ctx := context.Background()
 	for _, scope := range []string{"", "user", "local"} {
-		if err := svc.SetOn(ctx, "/p", scope, "web", false); err != nil {
+		if err := svc.SetOn(ctx, testcheck.Abs("/p"), scope, "web", false); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, scope := range []string{"plugin", "claudeai", "other"} {
-		if err := svc.SetOn(ctx, "/p", scope, "web", false); err == nil {
+		if err := svc.SetOn(ctx, testcheck.Abs("/p"), scope, "web", false); err == nil {
 			t.Errorf("%s: not refused", scope)
 		}
 	}
-	if err := svc.SetOn(ctx, "/p", "user", "nothere", true); err == nil {
+	if err := svc.SetOn(ctx, testcheck.Abs("/p"), "user", "nothere", true); err == nil {
 		t.Error("a user server that isn't one: not refused")
 	}
-	if err := svc.SetOn(ctx, "/p", "user", "-x", true); err == nil {
+	if err := svc.SetOn(ctx, testcheck.Abs("/p"), "user", "-x", true); err == nil {
 		t.Error("a name like a flag: not refused")
 	}
 	if want := []string{"on project web false", "on user web false", "on local web false"}; !reflect.DeepEqual(cfg.calls, want) {
 		t.Errorf("calls = %q", cfg.calls)
 	}
-	if want := []string{"/p", "/p/sub", "/p", "/p/sub", "/p", "/p/sub"}; !reflect.DeepEqual(reached, want) {
+	if want := []string{testcheck.Abs("/p"), testcheck.Abs("/p/sub"), testcheck.Abs("/p"), testcheck.Abs("/p/sub"), testcheck.Abs("/p"), testcheck.Abs("/p/sub")}; !reflect.DeepEqual(reached, want) {
 		t.Errorf("chats told = %q", reached) // the project's, not every folder's
 	}
 }
@@ -353,7 +354,7 @@ func TestAScopedCheckMatchesByScopeAndName(t *testing.T) {
 		checked: []model.MCPServer{{Name: "shared", Scope: "user", State: "failed", Detail: "closed"}, {Name: "mine", Scope: "user", State: "connected"},
 			{Name: "shared", Scope: "project", State: "failed", Detail: "legacy SSE"}, {Name: "quiet", Scope: "user", State: "connected"}},
 	}}, nil)
-	got, _, err := svc.List(context.Background(), "/f", true)
+	got, _, err := svc.List(context.Background(), testcheck.Abs("/f"), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,16 +377,16 @@ func TestTheShapeSaysWhatIsRefused(t *testing.T) {
 	yours := &fakeConfig{files: []model.MCPServer{{Name: "web", Scope: "user"}}, shape: &model.MCPShape{Scopes: []string{"user"}}}
 	svc := New("ante", yours, nil)
 	for what, err := range map[string]error{
-		"add":    svc.Add(ctx, "/p", "project", "web", `{"command":"x"}`),
-		"edit":   svc.Edit(ctx, "/p", "local", "web", `{"command":"x"}`),
-		"remove": svc.Remove(ctx, "/p", "project", "web"),
-		"switch": svc.SetOn(ctx, "/p", "user", "web", false),
+		"add":    svc.Add(ctx, testcheck.Abs("/p"), "project", "web", `{"command":"x"}`),
+		"edit":   svc.Edit(ctx, testcheck.Abs("/p"), "local", "web", `{"command":"x"}`),
+		"remove": svc.Remove(ctx, testcheck.Abs("/p"), "project", "web"),
+		"switch": svc.SetOn(ctx, testcheck.Abs("/p"), "user", "web", false),
 	} {
 		if err == nil {
 			t.Errorf("%s: not refused", what)
 		}
 	}
-	if err := svc.Add(ctx, "/p", "project", "web", `{"command":"x"}`); err == nil ||
+	if err := svc.Add(ctx, testcheck.Abs("/p"), "project", "web", `{"command":"x"}`); err == nil ||
 		err.Error() != "this agent has no project servers: add it for you (user)" {
 		t.Errorf("refused with %v", err)
 	}
@@ -393,7 +394,7 @@ func TestTheShapeSaysWhatIsRefused(t *testing.T) {
 		t.Errorf("the agent was asked: %v", yours.calls)
 	}
 	pig := &fakeConfig{shape: &model.MCPShape{Scopes: []string{"user", "project"}, Switch: true}}
-	err := New("pig", pig, nil).Remove(ctx, "/p", "local", "web")
+	err := New("pig", pig, nil).Remove(ctx, testcheck.Abs("/p"), "local", "web")
 	if err == nil || err.Error() != "this agent has no local servers: add it for you (user) or the project" {
 		t.Errorf("local refused with %v", err)
 	}
@@ -407,7 +408,7 @@ func TestTheShapeSaysWhatIsRefused(t *testing.T) {
 func TestAFoldersTrustIsSaidWhereKnown(t *testing.T) {
 	for _, c := range []struct{ trusted, known bool }{{true, true}, {false, true}, {false, false}} {
 		svc := New("codex", trustKnown{fakeConfig: &fakeConfig{}, trusted: c.trusted, known: c.known}, nil)
-		if trusted, ok := svc.TrustsFolder("/p"); trusted != c.trusted || ok != c.known {
+		if trusted, ok := svc.TrustsFolder(testcheck.Abs("/p")); trusted != c.trusted || ok != c.known {
 			t.Errorf("%+v: %v %v", c, trusted, ok)
 		}
 	}
@@ -424,18 +425,18 @@ func (c trustKnown) FolderTrust(string) (trusted, known bool) { return c.trusted
 // A switch on yours that reaches everywhere (PiG's) tells every chat of
 // the agent; one for the project (Claude's) only the project's.
 func TestAnEverywhereSwitchTellsEveryChat(t *testing.T) {
-	for reach, want := range map[model.Reach][]string{model.SwitchEverywhere: {"/p", "/p/sub", "/q"}, model.SwitchProject: {"/p", "/p/sub"}} {
+	for reach, want := range map[model.Reach][]string{model.SwitchEverywhere: {testcheck.Abs("/p"), testcheck.Abs("/p/sub"), testcheck.Abs("/q")}, model.SwitchProject: {testcheck.Abs("/p"), testcheck.Abs("/p/sub")}} {
 		cfg := &fakeConfig{files: []model.MCPServer{{Name: "web", Scope: "user"}},
 			shape: &model.MCPShape{Scopes: []string{"user", "project"}, Switch: true, UserSwitch: reach}}
 		var reached []string
 		svc := New("pig", cfg, func(_ string, affected func(string) bool) {
-			for _, f := range []string{"/p", "/p/sub", "/q"} {
+			for _, f := range []string{testcheck.Abs("/p"), testcheck.Abs("/p/sub"), testcheck.Abs("/q")} {
 				if affected(f) {
 					reached = append(reached, f)
 				}
 			}
 		})
-		if err := svc.SetOn(context.Background(), "/p", "user", "web", false); err != nil {
+		if err := svc.SetOn(context.Background(), testcheck.Abs("/p"), "user", "web", false); err != nil {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(reached, want) {
@@ -451,7 +452,7 @@ func TestAnUntrustedServerIsntTheOneUsed(t *testing.T) {
 	svc := New("pig", &fakeConfig{files: []model.MCPServer{{Name: "web", Scope: "project", Untrusted: true}, {Name: "web", Scope: "user"},
 		{Name: "only", Scope: "project", Untrusted: true}},
 		checked: []model.MCPServer{{Name: "web", State: "connected"}}}, nil)
-	got, _, _ := svc.List(context.Background(), "/f", true)
+	got, _, _ := svc.List(context.Background(), testcheck.Abs("/f"), true)
 	if got[0].State != "disabled" || got[1].State != "connected" || got[2].State != "disabled" {
 		t.Errorf("project %+v, user %+v, only %+v", got[0], got[1], got[2])
 	}
@@ -542,7 +543,7 @@ func (e quietError) Logged() string { return "the agent's sign-in failed" }
 // still in the agent's fixed words.
 func TestAListErrorIsMasked(t *testing.T) {
 	svc := New("codex", &fakeConfig{listErr: quietError{"Codex can't read its config: OVEN_TOKEN=s3cretdough"}}, nil)
-	_, _, err := svc.List(context.Background(), "/f", false)
+	_, _, err := svc.List(context.Background(), testcheck.Abs("/f"), false)
 	if err == nil || strings.Contains(err.Error(), "s3cretdough") {
 		t.Fatalf("list error %v", err)
 	}
@@ -556,7 +557,7 @@ func TestAListErrorIsMasked(t *testing.T) {
 func TestASignInErrorKeepsItsLoggedWords(t *testing.T) {
 	token := "ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
 	svc := New("codex", &fakeConfig{accountErr: fmt.Errorf("signing in to s didn't finish: %w", quietError{"refused " + token})}, nil)
-	err := svc.Login(context.Background(), "/f", "s")
+	err := svc.Login(context.Background(), testcheck.Abs("/f"), "s")
 	q, ok := errors.AsType[quiet](err)
 	if !ok || q.Logged() != "the agent's sign-in failed" {
 		t.Fatalf("Login = %v: no fixed words for the log", err)
@@ -564,7 +565,7 @@ func TestASignInErrorKeepsItsLoggedWords(t *testing.T) {
 	if strings.Contains(err.Error(), token) || !strings.Contains(err.Error(), "signing in to s didn't finish: refused") {
 		t.Errorf("Login = %q", err)
 	}
-	err = New("claude", &fakeConfig{accountErr: errors.New("no words of its own")}, nil).Logout(context.Background(), "/f", "s")
+	err = New("claude", &fakeConfig{accountErr: errors.New("no words of its own")}, nil).Logout(context.Background(), testcheck.Abs("/f"), "s")
 	if _, ok := errors.AsType[quiet](err); ok || err.Error() != "no words of its own" {
 		t.Errorf("Logout = %v", err)
 	}
@@ -577,7 +578,7 @@ func TestServersComeBesideAnError(t *testing.T) {
 		checked: []model.MCPServer{{Name: "oven", State: "connected"}}, listErr: errors.New("shelf/.mcp.json isn't JSON: TOKEN=hunter2hunter2")}
 	svc := New("deshi", cfg, nil)
 	for _, check := range []bool{false, true} {
-		got, broken, err := svc.List(t.Context(), "/bakery", check)
+		got, broken, err := svc.List(t.Context(), testcheck.Abs("/bakery"), check)
 		if err != nil || len(got) != 1 || got[0].State == "connected" != check {
 			t.Errorf("check %v: %+v, %v", check, got, err)
 		}
@@ -585,10 +586,10 @@ func TestServersComeBesideAnError(t *testing.T) {
 			t.Errorf("check %v: the page is told %v", check, broken)
 		}
 	}
-	if err := svc.Edit(t.Context(), "/bakery", "user", "oven", `{"command":"x","env":{"K":"••••"}}`); err != nil {
+	if err := svc.Edit(t.Context(), testcheck.Abs("/bakery"), "user", "oven", `{"command":"x","env":{"K":"••••"}}`); err != nil {
 		t.Error(err)
 	}
-	if err := svc.Edit(t.Context(), "/bakery", "project", "shelf", `{"command":"x"}`); err == nil || !strings.Contains(err.Error(), "isn't JSON") {
+	if err := svc.Edit(t.Context(), testcheck.Abs("/bakery"), "project", "shelf", `{"command":"x"}`); err == nil || !strings.Contains(err.Error(), "isn't JSON") {
 		t.Errorf("a server of the broken file: %v", err)
 	}
 }
@@ -602,9 +603,9 @@ func (*liveConfig) ChatsFollow() bool { return true }
 func TestChatsThatFollowAreNotTold(t *testing.T) {
 	told := 0
 	svc := New("deshi", &liveConfig{}, func(string, func(string) bool) { told++ })
-	noErr(t, svc.Add(t.Context(), "/bakery", "user", "oven", `{"command":"x"}`))
-	noErr(t, svc.SetOn(t.Context(), "/bakery", "project", "oven", false))
-	noErr(t, svc.Login(t.Context(), "/bakery", "oven"))
+	noErr(t, svc.Add(t.Context(), testcheck.Abs("/bakery"), "user", "oven", `{"command":"x"}`))
+	noErr(t, svc.SetOn(t.Context(), testcheck.Abs("/bakery"), "project", "oven", false))
+	noErr(t, svc.Login(t.Context(), testcheck.Abs("/bakery"), "oven"))
 	if told != 0 {
 		t.Errorf("told %d times", told)
 	}

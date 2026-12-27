@@ -77,7 +77,7 @@ On Ubuntu, the Firefox and Chromium snaps can't read hidden folders in your home
 
 ## On Windows
 
-Nushi for Windows is a preview: notifications and Start at login don't work yet ([issue 56](https://github.com/afrase/nushi/issues/56)). It needs 64-bit Windows 10 version 1809 or later, or Windows 11, with the WebView2 runtime that Windows includes ([ADR 0177](adr/0177-the-windows-installer.md)).
+Nushi for Windows is a preview ([issue 56](https://github.com/afrase/nushi/issues/56)). It needs 64-bit Windows 10 version 1809 or later, or Windows 11, with the WebView2 runtime that Windows includes ([ADR 0177](adr/0177-the-windows-installer.md)).
 
 Download `nushi-X.Y.Z-windows-amd64-setup.exe` and its `.sha256` file from [Releases](https://github.com/afrase/nushi/releases). In PowerShell, compare `(Get-FileHash nushi-X.Y.Z-windows-amd64-setup.exe).Hash` with the first word of the `.sha256` file. The installer isn't signed, so SmartScreen may warn: click **More info**, then **Run anyway**.
 

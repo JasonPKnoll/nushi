@@ -44,7 +44,7 @@ func newBakery(t *testing.T) *bakery {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	testcheck.NoErr(t, err)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("DESHI_HOME", filepath.Join(home, ".deshi"))
 	b := &bakery{Host: &deshi.Host{}, t: t, home: home, folder: filepath.Join(home, "bakery")}
 	testcheck.NoErr(t, os.MkdirAll(filepath.Join(b.folder, ".git"), 0o700))

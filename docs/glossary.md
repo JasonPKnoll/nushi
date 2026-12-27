@@ -148,7 +148,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Toast** | A temporary message above the main content. The update toast stays in the lower right. | `showToast`, `ToastHost`, `UpdateToast` | 0061, 0128 |
 | **Bar** | A strip for a connection, startup or daemon update notice. | `NoticeBar`, `DaemonUpdateBar`, `ConnectionBar`, `BarSlide` | |
 | **Jump chip** | The ↓ button that returns to the latest message. "Needs you ↓" indicates a request below the current position. | `JumpChip` | |
-| **Notifications** | Mac alerts for requests, completed turns and failures. The Dock badge counts chats that need you. | `alerts.dart` | |
+| **Notifications** | System alerts for requests, completed turns and failures, from the Mac, the Linux desktop or Windows (its toasts, not the app's own **Toast**). The Dock badge, the app icon's on Linux and the taskbar's on Windows, counts chats that need you. | `alerts.dart` | 0178 |
 
 ## Review and GitHub
 
@@ -213,7 +213,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Default settings** | A read-only tab with descriptions, default values and keyboard bindings you can copy. | `defaultSettingsText`, `SettingInfo`, `keyDefaultsLines` | 0166 |
 | **Changed** (a setting) | A preference whose value differs from its default. | `SettingMarks`, `settingChanged` | 0166 |
 | **Suggestions** (settings.json) | Unused keys or possible values at the cursor. ⌃Space (⌘I on Mac) opens the list. | `JsonCompletions`, `settingChoices` | 0166 |
-| **Start at login** | A system login item that starts the daemon. The preference is `startup.startAtLogin`. | `login_item.dart`, `login_item_sync.dart` | 0036 |
+| **Start at login** | A system login item that starts the daemon. The preference is `startup.startAtLogin`. | `login_item.dart`, `login_item_sync.dart` | 0036, 0104, 0180 |
 | **Logs** | `nushid.log` and `app.log` in Settings › Logs & advanced. | `internal/logs` | 0038 |
 | **Usage** | Turns, tokens, spend and account limits since the first retained turn. Subscription spend estimates API cost. | `features/usage`, `GetUsage` | 0136 |
 | **Shell environment** | Login shell variables that agents inherit at startup. Settings › Agents can refresh them. | `internal/shellenv`, `ShellEnv` | 0048 |

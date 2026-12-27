@@ -5,10 +5,12 @@ import 'package:nushi/phone/artifacts_screen.dart';
 import 'package:nushi/phone/chat_sheet.dart';
 import 'package:nushi/phone/phone_title.dart';
 import 'package:nushi/phone/ui.dart';
+import 'package:nushi/worktrees/worktree.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
 import 'phone_chat_fixture.dart';
+import 'phone_composer_fixture.dart';
 
 // The phone's chat bar: the chat's title over the project and branch it's
 // of, in the middle; one line where the screen is short; nothing of the
@@ -37,6 +39,31 @@ void main() {
     expect(_under('quiet-moss'), findsOne);
     expect(_under('/'), findsNothing);
     expect(_under('.worktrees'), findsNothing);
+    await endPhone(tester, phone);
+  });
+
+  testWidgets('a new chat keeps the project in the title and hides its '
+      'folder and worktree row over the keyboard', (tester) async {
+    final (phone, _) = await openFern(
+      tester,
+      c: fernChat(status: fernIdle()),
+      items: const [],
+      still: false,
+    );
+    final bar = find.byType(NewChatBar);
+    final folder = tester.state(bar);
+    await write(tester, 'Try the sprinkler');
+    final field = tester.state(find.byType(EditableText));
+    phone.platform.keyboard.value = 336;
+    await tester.pump();
+    expect(bar, findsNothing);
+    await tester.pumpAndSettle();
+    expect(_under('fernery'), findsOne);
+    expect(tester.state(find.byType(EditableText)), same(field));
+    phone.platform.keyboard.value = 0;
+    await tester.pumpAndSettle();
+    expect(tester.state(bar), same(folder));
+    expect(fernState(phone).draft.text.text, 'Try the sprinkler');
     await endPhone(tester, phone);
   });
 

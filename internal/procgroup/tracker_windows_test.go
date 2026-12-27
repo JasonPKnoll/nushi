@@ -86,7 +86,10 @@ func groupGone(tr *tracker, g uint64, pid uint32) bool {
 			gone = gone && p.group != g
 		}
 		_, sized := tr.size[g]
-		_, root := tr.roots[pid]
+		root := false
+		for r, group := range tr.roots {
+			root = root || r.pid == pid && group == g
+		}
 		_, doomed := tr.doomed[pid]
 		gone = gone && !sized && !tr.killed[g] && !root && !doomed
 	})
@@ -115,7 +118,7 @@ func TestTrackerKillsAGroupAndLetsGo(t *testing.T) {
 	}
 	pid := uint32(cmd.Process.Pid) //nolint:gosec // a Windows pid is 32-bit
 	var g uint64
-	under(tr, func() { g = tr.roots[pid].group })
+	under(tr, func() { g = tr.procs[pid].group })
 	if g == 0 {
 		t.Fatal("the command has no group")
 	}
@@ -159,7 +162,7 @@ func TestTrackerSweepsWhatItWasntToldOf(t *testing.T) {
 		tr.next++
 		g = tr.next
 		tr.procs[pid] = tracked{h: h, group: g}
-		tr.roots[pid] = tracked{group: g}
+		tr.roots[root{pid, 0}] = g
 		tr.size[g] = 1
 		tr.killed[g] = true
 		tr.doomed[dpid] = doom{h: dh}

@@ -92,7 +92,9 @@ const OwnTurnQuiet = 10 * time.Second
 // It is stopped by signal: when its input closes opencode exits at once
 // and leaves the shell commands it was running, a turn's and the
 // background ones, while a SIGTERM cancels its turn and takes its server
-// and every command with it.
+// and every command with it. Windows has no SIGTERM: there its input
+// closes, and what it leaves is ended with its process tree
+// (agentproc's tree_windows.go).
 func (Harness) Start(dir string, r model.AgentRun, client acp.Client, log *slog.Logger) (*agentproc.Agent, error) {
 	cmd := exec.Command(r.CLI, "acp") //nolint:gosec,noctx // lives until Stop or Close, not a context; the opencode found on PATH
 	cmd.Dir, cmd.Env = dir, r.Env

@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/afrase/nushi/internal/testcheck"
 )
 
 // Words keeps each root's words once, in the roots' order; And lists them
@@ -33,7 +35,7 @@ func TestAboutWords(t *testing.T) {
 		t.Errorf("moved: %q", got)
 	}
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	if got := NoneHere(home); got != "None in your home folder: the skills there are yours." {
 		t.Errorf("home: %q", got)
 	}

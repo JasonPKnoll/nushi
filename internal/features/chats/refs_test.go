@@ -15,7 +15,6 @@ import (
 
 	"github.com/afrase/nushi/internal/model"
 	"github.com/afrase/nushi/internal/testcheck"
-	"github.com/afrase/nushi/internal/transcripts"
 )
 
 // An awake chat holds an image its copy has as a reference (ADR 0105);
@@ -28,8 +27,7 @@ func refChat(t *testing.T) (*Service, *fakeAgent, *chat, string) {
 	agent := &fakeAgent{}
 	testcheck.NoErr(t, json.Unmarshal([]byte(claudeSession), &agent.session))
 	dir := filepath.Join(t.TempDir(), "transcripts")
-	store, err := transcripts.Open(dir)
-	testcheck.NoErr(t, err)
+	store := copiesAt(t, dir)
 	svc := newService(t, []Kind{{Harness: testHarness{Name: "claude", Title: "Claude"}, Launch: agent.launch}}, Options{Scratch: t.TempDir(), Copies: store})
 	t.Cleanup(svc.Close)
 	return svc, agent, startChat(t, svc, t.TempDir()), dir

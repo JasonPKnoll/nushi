@@ -24,3 +24,7 @@ The daemon builds and answers on Windows (ADR 0124). The app reaches the OS only
 - WebView2 now: a plugin and its runtime for pages and diagrams, the largest piece left; the placeholder that opens a page in the browser stands in, as it did on Linux at first.
 
 **Amendment (2026-11-20): `AppInstall.canStop` is gone.** Windows stops its daemon by the stop event its pid names ([ADR 0134](0134-the-apps-capabilities-on-windows.md)), so every platform's install stops the daemon and the flag answered true everywhere. Restart daemon is offered wherever the app has a packaged daemon (`restartsDaemon`); a daemon that doesn't stop when asked still says how to end it by hand (`stopByHand`).
+
+**Amendment (2026-12-27) for notifications and Start at login.** Windows now shows toasts under an AppUserModelID the runner registers ([ADR 0178](0178-notifications-on-windows-are-toasts.md)). Start at login runs the daemon alone through the user's Run key ([ADR 0180](0180-start-at-login-on-windows-is-a-run-key-value.md)).
+
+**Amendment (2026-12-27) for the Windows installer.** CI now packages and tests the per-user installer. It registers the shortcut and uninstaller and stops the daemon before replacing files ([ADR 0177](0177-the-windows-installer.md)).

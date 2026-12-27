@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 
 	"github.com/tailscale/hujson"
 
@@ -433,10 +432,10 @@ func plain(path string, err error) error {
 	return err
 }
 
-// loop says err is a loop of links: the system's, or EvalSymlinks' own
-// (unexported).
+// loop says err is a loop of links: the system's (systemLoop), or
+// EvalSymlinks' own (unexported).
 func loop(err error) bool {
-	return errors.Is(err, syscall.ELOOP) || err != nil && strings.HasSuffix(err.Error(), "EvalSymlinks: too many links")
+	return systemLoop(err) || err != nil && strings.HasSuffix(err.Error(), "EvalSymlinks: too many links")
 }
 
 // outOfFolder refuses path, a link that leads out of its folder.

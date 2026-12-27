@@ -68,7 +68,7 @@ const (
 // The user names a skill, turns it off and on. The chat shows which skill went with
 // a message, also after a restart, and says why one that is off didn't go.
 func TestDeshiLoadsASkillTheUserNames(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testcheck.Home(t, t.TempDir())
 	b := newBakery(t, fake.Reply{fake.Text("Proofed.")}, fake.Reply{fake.Text("Proofed again.")})
 	b.skill(b.folder, "proof", proof(proofs, proofSteps))
 	b.say(b.id, "/proof the rye page")
@@ -105,7 +105,7 @@ func TestDeshiLoadsASkillTheUserNames(t *testing.T) {
 // The model reads a skill it picks by a command. One that is written in a turn is
 // offered as the turn ends, and one that was edited is named with the next message.
 func TestDeshisSkillsChangeWhileAChatIsOpen(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testcheck.Home(t, t.TempDir())
 	b := newBakery(t,
 		fake.Reply{fake.Command{Command: "cat .agents/skills/proof/SKILL.md"}}, fake.Reply{fake.Text("Proofed.")},
 		fake.Reply{fake.Command{Command: "mkdir .agents/skills/glaze && sed s/proof/glaze/ .agents/skills/proof/SKILL.md >.agents/skills/glaze/SKILL.md"}}, fake.Reply{fake.Text("Written.")},
@@ -133,7 +133,7 @@ func TestDeshisSkillsChangeWhileAChatIsOpen(t *testing.T) {
 func TestDeshisSkillsThatCannotBeUsed(t *testing.T) {
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	testcheck.NoErr(t, err)
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	b := newBakery(t, fake.Reply{fake.Text("Proofed.")})
 	folder, err := filepath.EvalSymlinks(b.folder)
 	testcheck.NoErr(t, err)
@@ -166,7 +166,7 @@ func TestDeshisSkillsThatCannotBeUsed(t *testing.T) {
 
 // A Stop before the answer takes the message back with the skill it named.
 func TestAStopTakesBackASkillsMessage(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testcheck.Home(t, t.TempDir())
 	b := newBakery(t, fake.Reply{fake.Silence(t.Context().Done())}, fake.Reply{fake.Text("Hello.")})
 	b.skill(b.folder, "proof", proof(proofs, proofSteps))
 	asked := len(modelRequests(b.server))

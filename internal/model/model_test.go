@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -34,16 +35,17 @@ func TestRenamedFieldsKeepTheirJSONNames(t *testing.T) {
 // sidebar groups it; a folder beside the worktree whose name starts with
 // its name isn't in it.
 func TestProjectFolder(t *testing.T) {
-	wt := &Worktree{Repo: "/src/app", Path: "/wt/app-x"}
+	p := filepath.FromSlash // the system's paths, as a chat's are
+	wt := &Worktree{Repo: p("/src/app"), Path: p("/wt/app-x")}
 	for _, tc := range []struct {
 		r    ChatRecord
 		want string
 	}{
-		{ChatRecord{Folder: "/src/app"}, "/src/app"},
-		{ChatRecord{Folder: "/wt/app-x", Worktree: wt}, "/src/app"},
-		{ChatRecord{Folder: "/wt/app-x/pkg/ui", Worktree: wt}, "/src/app/pkg/ui"},
-		{ChatRecord{Folder: "/wt/app-x2", Worktree: wt}, "/wt/app-x2"},
-		{ChatRecord{Folder: "/elsewhere", Worktree: wt}, "/elsewhere"},
+		{ChatRecord{Folder: p("/src/app")}, p("/src/app")},
+		{ChatRecord{Folder: p("/wt/app-x"), Worktree: wt}, p("/src/app")},
+		{ChatRecord{Folder: p("/wt/app-x/pkg/ui"), Worktree: wt}, p("/src/app/pkg/ui")},
+		{ChatRecord{Folder: p("/wt/app-x2"), Worktree: wt}, p("/wt/app-x2")},
+		{ChatRecord{Folder: p("/elsewhere"), Worktree: wt}, p("/elsewhere")},
 	} {
 		if got := tc.r.ProjectFolder(); got != tc.want {
 			t.Errorf("%+v: %q, want %q", tc.r, got, tc.want)

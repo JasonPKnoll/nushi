@@ -1,0 +1,55 @@
+# The hosts a browser tab counts as this computer or the local network
+# (ADR 0094), and some it doesn't, one a line: "local <host>" or
+# "not <host>", "not" alone for an empty host. Both copies of the rule are
+# tested against it: `isLocalNetwork` in app/lib/browser/browser_local.dart
+# (browser_local_test.dart) and IsLocalNetwork in the Windows runner's
+# browser_rules.cpp (app/windows/runner/test).
+local localhost
+local LOCALHOST
+local localhost.
+local app.localhost
+local printer.local
+local Printer.Local.
+local 127.0.0.1
+local 127.9.8.7
+local 0.0.0.0
+local 10.0.0.1
+local 10.255.255.255
+local 172.16.0.1
+local 172.31.255.1
+local 192.168.7.5
+# a cloud's metadata server
+local 169.254.169.254
+# carrier-grade NAT, a VPN mesh's (Tailscale's)
+local 100.64.0.1
+local 100.127.255.254
+local ::1
+local [::1]
+local ::
+local ::ffff:127.0.0.1
+local ::ffff:7f00:1
+local fc00::1
+local fd12:3456::1
+local fe80::1
+local febf::1
+not
+not example.com
+not localhost.example.com
+not local
+not notlocal
+not example.local.com
+not 8.8.8.8
+not 172.15.0.1
+not 172.32.0.1
+not 192.169.0.1
+not 169.255.0.1
+not 100.63.255.255
+not 100.128.0.1
+not 11.0.0.1
+# not an address
+not 127.0.0
+not 2001:db8::1
+not fec0::1
+# its first group is 00fc
+not fc::1
+not ::2

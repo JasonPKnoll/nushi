@@ -36,7 +36,7 @@ func TestCache(t *testing.T) {
 	}
 	for _, p := range []string{filepath.Join(dir, "cache", "jira"), filepath.Join(dir, "cache", "jira", "a.atlassian.net.json")} {
 		fi, err := os.Stat(p)
-		if err != nil || fi.Mode().Perm()&0o077 != 0 {
+		if err != nil || testcheck.ModeBits && fi.Mode().Perm()&0o077 != 0 {
 			t.Errorf("%s: %v, %v", p, fi.Mode(), err)
 		}
 	}
@@ -92,7 +92,7 @@ func TestCacheReplacesALink(t *testing.T) {
 	if b, _ := os.ReadFile(elsewhere); string(b) != "mine" {
 		t.Errorf("the link's file was written: %q", b)
 	}
-	if fi, err := os.Lstat(filepath.Join(folder, "github.com.json")); err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Lstat(filepath.Join(folder, "github.com.json")); err != nil || !fi.Mode().IsRegular() || testcheck.ModeBits && fi.Mode().Perm() != 0o600 {
 		t.Errorf("the cache file: %v, %v", fi, err)
 	}
 	if entries, _ := os.ReadDir(folder); len(entries) != 1 {

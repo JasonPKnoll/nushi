@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -54,6 +55,16 @@ func TestReadResults(t *testing.T) {
 	}
 }
 
+// needsSh skips a test whose steps are sh scripts on Windows: make check
+// runs on macOS and Linux, and a Windows sh (Git's) reads a path's
+// backslashes as escapes and a signal as no exit status of Unix's.
+func needsSh(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("make check's steps are sh scripts, run on macOS and Linux")
+	}
+}
+
 // sh is a step that prints a line and exits with code.
 func sh(name, code string) step {
 	return step{name: name, cmd: []string{"sh", "-c", "echo log of " + name + "; exit " + code}}
@@ -63,6 +74,7 @@ func sh(name, code string) step {
 // steps after them. Each failure says why with its log's path, the first
 // one's code comes back, and the verdict naming them all is the last line.
 func TestRunReportsEveryFailure(t *testing.T) {
+	needsSh(t)
 	dir := t.TempDir()
 	var out strings.Builder
 	lanes := [][]step{{sh("one", "0"), sh("two", "3")}, {sh("three", "0"), sh("five", "4")}}
@@ -95,6 +107,7 @@ func TestRunReportsEveryFailure(t *testing.T) {
 
 // The steps after the lanes wait for both, and the lanes run side by side.
 func TestLanesRunSideBySide(t *testing.T) {
+	needsSh(t)
 	dir := t.TempDir()
 	mark := filepath.Join(dir, "mark")
 	// Each lane waits for the other's mark: in a row, the first would wait forever.
@@ -113,6 +126,7 @@ func TestLanesRunSideBySide(t *testing.T) {
 
 // A failure with no line that says why still shows the end of its log.
 func TestFailureIsNeverSilent(t *testing.T) {
+	needsSh(t)
 	var out strings.Builder
 	if code := run(log.New(&out, "", 0), t.TempDir(), nil, []step{sh("one", "1")}); code != 1 {
 		t.Errorf("exit %d", code)
@@ -124,6 +138,7 @@ func TestFailureIsNeverSilent(t *testing.T) {
 
 // A signal has no exit code; it must not read as success.
 func TestKilledStepFails(t *testing.T) {
+	needsSh(t)
 	s := step{name: "killed", cmd: []string{"sh", "-c", "kill -9 $$"}}
 	if code := run(log.New(&strings.Builder{}, "", 0), t.TempDir(), nil, []step{s}); code != 1 {
 		t.Errorf("exit %d", code)
@@ -159,6 +174,7 @@ func TestKeyLines(t *testing.T) {
 // A step that ran nothing says so in its last line (make test-web without
 // a Chrome), and its line says skipped, not ok.
 func TestSkippedStepSaysSo(t *testing.T) {
+	needsSh(t)
 	s := step{name: "web", cmd: []string{"sh", "-c", "echo setting up; echo 'web: skipped: no Chrome'"}}
 	var out strings.Builder
 	if code := run(log.New(&out, "", 0), t.TempDir(), [][]step{{s}}, nil); code != 0 {

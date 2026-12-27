@@ -75,7 +75,7 @@ func TestListAndTrust(t *testing.T) {
 		t.Error("expected SetSkillOn to fail on untrusted skill")
 	}
 
-	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+top+`": "trusted"}}`)
+	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+testcheck.InJSON(top)+`": "trusted"}}`)
 	l, err = reader.List(ctx, deeper)
 	testcheck.NoErr(t, err)
 	want = "project local on|shared shared-cwd on|project repo-fh on|shared mine on|shared release on|user manual user-invocable-only|user nodesc on"
@@ -91,7 +91,7 @@ func TestListAndTrust(t *testing.T) {
 // which wins over the repository root's.
 func TestPrecedence(t *testing.T) {
 	fh, top, deeper := setup(t)
-	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+top+`": "trusted"}}`)
+	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+testcheck.InJSON(top)+`": "trusted"}}`)
 	plain := "---\ndescription: dup\n---\n"
 	skill(t, filepath.Join(deeper, ".freehand", "skills"), "same", plain)
 	skill(t, filepath.Join(deeper, ".agents", "skills"), "same", plain)
@@ -111,14 +111,14 @@ func TestPrecedence(t *testing.T) {
 // A linked project root is left out of both List and Own (ADR 0052).
 func TestLinkedRootsLeftOut(t *testing.T) {
 	fh, top, deeper := setup(t)
-	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+top+`": "trusted"}}`)
+	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+testcheck.InJSON(top)+`": "trusted"}}`)
 	elsewhere := t.TempDir()
 	skill(t, filepath.Join(elsewhere, "skills"), "victim", "---\ndescription: x\n---\n")
 	linkRepo := filepath.Join(t.TempDir(), "linked-repo")
 	testcheck.NoErr(t, os.MkdirAll(filepath.Join(linkRepo, ".git"), 0o700))
 	testcheck.NoErr(t, os.Symlink(elsewhere, filepath.Join(linkRepo, ".freehand")))
 	resolvedLink, _ := filepath.EvalSymlinks(linkRepo)
-	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+resolvedLink+`": "trusted"}}`)
+	testcheck.Write(t, filepath.Join(fh, "config.json"), `{"projects": {"`+testcheck.InJSON(resolvedLink)+`": "trusted"}}`)
 
 	l, err := reader.List(context.Background(), linkRepo)
 	testcheck.NoErr(t, err)

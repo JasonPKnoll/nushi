@@ -27,6 +27,21 @@ EventsResponse _item(int seq, Item it, {int index = 0, bool append = false}) =>
     );
 
 void main() {
+  test('an earlier page can hold the only user message', () {
+    final chat = _recent();
+    expect(chat.fresh, isFalse);
+    expect(chat.likelyFresh, isFalse);
+    chat.prepend([Item(id: 'ask', kind: ItemKind.ITEM_KIND_USER_MESSAGE)], 0);
+    expect(chat.fresh, isFalse);
+
+    // Leaving the chat can trim that message away again.
+    expect(chat.trim(2), isTrue);
+    expect(chat.likelyFresh, isFalse);
+    // A rewind can really take the chat back before the first message.
+    chat.load(GetChatResponse(items: [_msg(0)]));
+    expect(chat.fresh, isTrue);
+  });
+
   test('an update to an item before the recent part is left out', () {
     final chat = _recent()
       ..apply(

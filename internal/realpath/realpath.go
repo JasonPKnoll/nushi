@@ -26,7 +26,8 @@ func Of(path string) string {
 // answers for what removing or keeping dir does to path, never for what
 // may be read there: a link out counts. Names are compared as spelled, so
 // a spelling in another case isn't in it, even on a volume that ignores
-// case.
+// case; on Windows case aside, as its file system and filepath.Rel compare
+// them.
 func Within(path, dir string) bool {
 	if Under(path, dir) {
 		return true
@@ -34,9 +35,10 @@ func Within(path, dir string) bool {
 	return Under(Of(path), Of(dir))
 }
 
-// Under says whether path is dir or in it, by name alone: for two paths
-// already resolved (Of), where Within would resolve both again, a walk of
-// the file system each, for every pair a look compares.
+// Under says whether path is dir or in it, by name alone (on Windows case
+// aside, as Within's are): for two paths already resolved (Of), where
+// Within would resolve both again, a walk of the file system each, for
+// every pair a look compares.
 func Under(path, dir string) bool {
 	if path == "" || dir == "" {
 		return false

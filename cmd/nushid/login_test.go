@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 
 // The fallback shell is one this OS has.
 func TestTheFallbackShellIsThere(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a login shell is Unix's: Windows's terminals run Windows Terminal's default profile")
+	}
 	if st, err := os.Stat(fallbackShell); err != nil || st.Mode()&0o111 == 0 {
 		t.Errorf("%s: %v", fallbackShell, err)
 	}

@@ -3,6 +3,7 @@ package realpath
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/afrase/nushi/internal/testcheck"
@@ -10,8 +11,10 @@ import (
 
 // Within answers by either spelling, and refuses what is outside by both:
 // a way out through "..", a sibling whose name starts with dir's, and a
-// spelling in another case (compared as spelled, on any volume).
+// spelling in another case (compared as spelled, on any volume; on
+// Windows case aside, as its file system compares them).
 func TestWithin(t *testing.T) {
+	otherCase := runtime.GOOS == "windows"
 	root := t.TempDir() // on macOS, under /var, a link to /private/var
 	app, sibling, elsewhere := filepath.Join(root, "app"), filepath.Join(root, "app-x"), filepath.Join(root, "elsewhere")
 	for _, dir := range []string{filepath.Join(app, "sub"), sibling, elsewhere} {
@@ -38,8 +41,8 @@ func TestWithin(t *testing.T) {
 		{"out through .. of a link", filepath.Join(link, "..", "elsewhere"), app, false},
 		{"a sibling with dir's name as its start", sibling, app, false},
 		{"its parent", root, app, false},
-		{"another case", filepath.Join(root, "APP", "sub"), app, false},
-		{"another case of dir", filepath.Join(app, "sub"), filepath.Join(root, "App"), false},
+		{"another case", filepath.Join(root, "APP", "sub"), app, otherCase},
+		{"another case of dir", filepath.Join(app, "sub"), filepath.Join(root, "App"), otherCase},
 		{"no path", "", app, false},
 		{"no dir", app, "", false},
 	} {

@@ -1,6 +1,10 @@
 package procgroup
 
-import "golang.org/x/sys/windows"
+import (
+	"time"
+
+	"golang.org/x/sys/windows"
+)
 
 // A job's messages to its completion port aren't guaranteed to arrive
 // (JOBOBJECT_ASSOCIATE_COMPLETION_PORT). A lost EXIT_PROCESS would leave a
@@ -94,4 +98,21 @@ func (t *tracker) doom(pid uint32, h windows.Handle, started int64) {
 		return
 	}
 	t.doomed[pid] = doom{h: own, started: started}
+}
+
+// dropWhenSignalled handles EXIT_PROCESS, which can arrive before the
+// process has finished exiting. Never block the port reader waiting for
+// it. A sweep may have dropped it before the next check. Called with t.mu held.
+func (t *tracker) dropWhenSignalled(pid uint32, p tracked) {
+	if exited(p.h) {
+		t.drop(pid, p)
+		return
+	}
+	time.AfterFunc(endPoll, func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if t.procs[pid] == p {
+			t.dropWhenSignalled(pid, p)
+		}
+	})
 }

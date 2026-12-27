@@ -36,20 +36,24 @@ func Output(bin string, env []string, dir string, args ...string) ([]byte, error
 	return out, nil
 }
 
-// Bare is an environment of env's PATH and set alone, and set's HOME as
-// the working folder ("" when set has none): for a run that must reach no
-// key and none of the user's settings, and read no folder of theirs (a
+// Bare is an environment of env's PATH (on Windows with the few variables
+// a program can't start without: bareKept) and set alone, and set's HOME
+// as the working folder ("" when set has none): for a run that must reach
+// no key and none of the user's settings, and read no folder of theirs (a
 // program that took its arguments for a prompt would read the working
-// folder's AGENTS.md and name the folder).
+// folder's AGENTS.md and name the folder). On Windows set's HOME is
+// USERPROFILE's too, the home Node's os.homedir reads there.
 func Bare(env, set []string) (environ []string, dir string) {
 	environ = slices.Clone(set)
 	for _, kv := range set {
 		if home, ok := strings.CutPrefix(kv, "HOME="); ok {
 			dir = home
+			environ = append(environ, homeVars(home)...)
 		}
 	}
 	for _, kv := range env {
-		if strings.HasPrefix(kv, "PATH=") {
+		name, _, _ := strings.Cut(kv, "=")
+		if slices.ContainsFunc(bareKept, func(k string) bool { return sameVar(name, k) }) {
 			environ = append(environ, kv)
 		}
 	}

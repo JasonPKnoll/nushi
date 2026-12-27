@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/controls.dart' show Toggle;
 import 'package:nushi/daemon/login_item.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/native/conventions.dart';
+import 'package:nushi/native/native.dart';
 import 'package:nushi/run_state.dart';
 
 import 'harness.dart';
@@ -57,6 +59,22 @@ void main() {
     await tester.pump();
     expect(tester.widget<Toggle>(find.byType(Toggle)).value, isTrue);
     await tester.tap(find.text('Open Login Items…'));
+    await tester.pump();
+    expect(calls.last.method, 'openSettings');
+  });
+
+  testWidgets("on Windows, waiting names Windows's list: Startup apps", (
+    tester,
+  ) async {
+    native.conventions = windowsConventions;
+    status = 'requiresApproval';
+    await show(tester);
+    await tester.pump();
+    expect(
+      find.text('Allow Nushi in Startup apps to start it.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Open Startup apps…'));
     await tester.pump();
     expect(calls.last.method, 'openSettings');
   });

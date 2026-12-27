@@ -560,13 +560,13 @@ jobs:
     # The Windows-only tests run on Windows itself (ADR 0124): the processes' job objects and handles, the data
     # folder's DACL, the app's stop event (ADR 0134), batch-file shims, locks, logs, the shell's environment,
     # Claude's history, the keychain (Credential Manager), proxies (WinHTTP's) and a file viewer's save there; every
-    # package's tests build there too, but the rest assume Unix. The daemon is built as the app runs it.
-    # Unmeasured yet: 20 until it has run.
+    # package's tests build there too, and those whose tests pass there run (#56); the rest still assume Unix. The
+    # daemon is built as the app runs it. Unmeasured yet: 30 until it has run, for the forty packages that joined.
     name: Go on Windows
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # gofmt and the tests' fixtures want the files as committed, not with CRLF line ends.
       - run: git config --global core.autocrlf false
@@ -590,12 +590,22 @@ jobs:
           NUSHI_KEYCHAIN_TEST: "1"
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave
-          go test -run '^TestPipe' ./internal/agentproc
+          # A manual rebuild of an older tag also predates some of the
+          # packages and portable tests below. Keep its Windows coverage.
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and !(Test-Path tools/package-windows.sh)) {
+            go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave
+            go test -run '^TestPipe' ./internal/agentproc
+            go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
+            go test -run TestReadCountsLinks ./internal/filewatch
+            go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
+            go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
+            return
+          }
+          go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave ./internal/claude
+          go test ./internal/transcripts ./internal/daemon ./internal/anteskills ./internal/antetrust ./internal/ompskills ./internal/filewatch ./internal/atomicfile ./internal/jsonsettings ./internal/store ./internal/skillfile ./internal/realpath ./internal/model ./internal/launchfile ./internal/opencode ./internal/relayupdate ./internal/features/mcp ./internal/features/skills ./internal/features/trust ./internal/features/terminals ./internal/features/otherchats ./internal/features/remote ./internal/features/servers ./tools/check ./tools/design-check ./internal/freehandmcp ./internal/omptrust ./internal/antigravitytrust ./internal/opencodetrust ./internal/antigravityskills ./internal/codexskills ./internal/claudetrust ./internal/codextrust ./internal/knownagents ./internal/folderlist ./internal/omp ./cmd/nushid ./internal/freehandskills ./internal/piskills ./internal/folderfiles ./internal/fileurl
+          go test -run '^TestPipe|^TestTree|TestBareOnWindows|TestExitCodeOnWindows' ./internal/agentproc
+          go test -run 'TestLookPathAlsoTakesExtensions' ./internal/features/agents
           go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory
-          go test -run TestReadCountsLinks ./internal/filewatch
-          go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
-          go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake|TestStopForSetup' ./cmd/nushid
 
   # The Windows app built and packaged as the release's windows job does (ADR 0125, 0177): its installer, made by
   # tools/release.sh's windows part (the release bundle with nushid.exe, checked by tools/check-bundle.sh, then
@@ -604,7 +614,7 @@ jobs:
   # daemon running and uninstalled (tools/windows-installer-smoke.ps1), and kept as an artifact to try. The app
   # itself doesn't run here. It runs on any change to code, as the Linux package's job does: it's the one job that
   # packages nushid.exe and runs its -stop-for-setup against nushi.iss end to end. Unmeasured yet: 40, the Linux
-  # package's cold build's 30 and the installer's steps.
+  # package's cold build's 30 and the installer's steps. The runner's browser rules and registry tests run here too.
   windows-app:
     name: App build (Windows)
     needs: changes
@@ -669,6 +679,18 @@ jobs:
           path: ${{ runner.temp }}/setup-logs/
           if-no-files-found: ignore
           retention-days: 7
+      # The registry's calls Start at login makes, against an app hive of the test's own (ADR 0180): elsewhere they skip.
+      - if: steps.installer.outcome == 'success'
+        working-directory: app
+        run: flutter test test/registry_windows_test.dart
+      # The runner's rules for a browser tab (ADR 0176), in a console program of their own, against the hosts
+      # browser_local_test.dart checks too.
+      - if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || hashFiles('tools/package-windows.sh') != '') }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S app/windows/runner/test -B build/runner-test
+          cmake --build build/runner-test --config Release
+          ctest --test-dir build/runner-test -C Release --output-on-failure
 
   # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
   # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.

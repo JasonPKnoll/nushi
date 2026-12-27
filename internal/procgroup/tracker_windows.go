@@ -75,9 +75,11 @@ type tracker struct {
 	mu   sync.Mutex
 	// procs are the live processes, by pid.
 	procs map[uint32]tracked
-	// roots are each group's first process (a child of this one) by
-	// pid, while its group has a process left.
-	roots map[uint32]tracked
+	// roots maps each group's first process to its group while any
+	// member lives. A pid can be reused before its old group ends.
+	roots map[root]uint64
+	// pending waits for the port to deliver earlier creations (tree_windows.go).
+	pending []*registration
 	// size is how many live processes each group has.
 	size map[uint64]int
 	// killed are the groups a cancel ended: a process told of later is
@@ -156,7 +158,7 @@ func startTracker() *tracker {
 	}
 	// The job and its port stay open for as long as this process runs.
 	t := &tracker{
-		self: windows.GetCurrentProcessId(), job: job, port: port, procs: map[uint32]tracked{}, roots: map[uint32]tracked{},
+		self: windows.GetCurrentProcessId(), job: job, port: port, procs: map[uint32]tracked{}, roots: map[root]uint64{},
 		size: map[uint64]int{}, killed: map[uint64]bool{}, doomed: map[uint32]doom{},
 	}
 	go t.read()
@@ -191,7 +193,11 @@ func (t *tracker) read() {
 		case err != nil:
 			continue // a job's messages carry no I/O to fail; a lost one is skipped
 		}
-		if key == sweepKey {
+		switch key {
+		case treeKey:
+			t.registered()
+			continue
+		case sweepKey:
 			t.swept()
 			continue
 		}
@@ -205,7 +211,7 @@ func (t *tracker) read() {
 }
 
 // dequeue waits for the port's next message: its id (a job message's
-// "number of bytes"), its key (the job's 0, or sweepKey) and the process
+// "number of bytes"), its key (the job's 0, sweepKey or treeKey) and the process
 // id it carries (its "overlapped").
 // When the call fails it is an error, whether or not it dequeued a packet
 // (GetQueuedCompletionStatus's documentation tells the two apart by a
@@ -238,6 +244,11 @@ func (t *tracker) created(pid uint32) {
 	}
 	started := startOf(h)
 	parent, okParent := parentOf(h)
+	t.note(pid, h, started, parent, okParent)
+}
+
+// note records the process and kills it if its parent's group was cancelled.
+func (t *tracker) note(pid uint32, h windows.Handle, started int64, parent uint32, okParent bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if old, ok := t.procs[pid]; ok { // its exit was never told of
@@ -248,7 +259,7 @@ func (t *tracker) created(pid uint32) {
 	case okParent && parent == t.self:
 		t.next++
 		p.group = t.next
-		t.roots[pid] = tracked{started: started, group: p.group}
+		t.roots[root{pid, started}] = p.group
 	case okParent && ok && pp.started <= started:
 		p.group = pp.group
 	}
@@ -269,13 +280,13 @@ func (t *tracker) created(pid uint32) {
 	t.procs[pid] = p
 }
 
-// exited forgets a process that has exited, and a doomed one the job
-// never told of; then sweeps for exits the job didn't tell of.
+// exited keeps a process counted until its handle signals, forgets a
+// doomed one and sweeps for exits the job didn't tell of.
 func (t *tracker) exited(pid uint32) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if p, ok := t.procs[pid]; ok {
-		t.drop(pid, p)
+		t.dropWhenSignalled(pid, p)
 	}
 	if d, ok := t.doomed[pid]; ok {
 		_ = windows.CloseHandle(d.h)
@@ -296,9 +307,9 @@ func (t *tracker) drop(pid uint32, p tracked) {
 	}
 	delete(t.size, p.group)
 	delete(t.killed, p.group)
-	for rpid, r := range t.roots {
-		if r.group == p.group {
-			delete(t.roots, rpid)
+	for r, group := range t.roots {
+		if group == p.group {
+			delete(t.roots, r)
 		}
 	}
 }
@@ -321,21 +332,30 @@ func (t *tracker) killGroupOf(h windows.Handle, pid int) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.sweep()
-	if r, ok := t.roots[uint32(pid)]; ok && r.started == started { //nolint:gosec // a Windows pid is 32-bit
-		t.killed[r.group] = true
-		done := os.ErrProcessDone
-		for _, q := range t.procs {
-			if q.group == r.group && windows.TerminateProcess(q.h, 1) == nil {
-				done = nil
-			}
-		}
-		return done
+	if group := t.roots[root{uint32(pid), started}]; group != 0 && started != 0 { //nolint:gosec // a Windows pid is 32-bit
+		return t.endGroup(group)
 	}
 	if exited(h) { // its group, if it had one, is empty
 		return os.ErrProcessDone
 	}
 	t.doom(uint32(pid), h, started) //nolint:gosec // a Windows pid is 32-bit
 	return terminate(h)
+}
+
+// endGroup marks the group killed so a process told of later is killed
+// as it comes. Called with t.mu held.
+func (t *tracker) endGroup(group uint64) error {
+	if group == 0 {
+		return os.ErrProcessDone
+	}
+	t.killed[group] = true
+	done := os.ErrProcessDone
+	for _, q := range t.procs {
+		if q.group == group && windows.TerminateProcess(q.h, 1) == nil {
+			done = nil
+		}
+	}
+	return done
 }
 
 // startOf is when h's process started, in nanoseconds since 1970; 0

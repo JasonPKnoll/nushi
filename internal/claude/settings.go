@@ -26,6 +26,11 @@ func Project(folder string) string {
 	return key
 }
 
+// ConfigKey is how ~/.claude.json spells a project (Project) as a key of
+// its "projects": with slashes, on Windows too (C:/work/app), as Claude
+// Code writes it there (docs/facts/claude.md).
+func ConfigKey(project string) string { return filepath.ToSlash(project) }
+
 // LocalSettings is the settings file Claude keeps per project for you,
 // the one Nushi changes: .claude/settings.local.json in the project (key,
 // Project), its repository's main checkout or the folder outside git.

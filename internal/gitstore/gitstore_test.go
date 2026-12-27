@@ -77,7 +77,7 @@ func TestCommitIgnoresTheUsersGitSetup(t *testing.T) {
 	testcheck.Write(t, filepath.Join(home, ".gitconfig"), config)
 	testcheck.Write(t, filepath.Join(home, ".config", "git", "config"), config)
 	testcheck.Write(t, filepath.Join(home, ".config", "git", "ignore"), "*.md\n")
-	t.Setenv("HOME", home)
+	testcheck.Home(t, home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 	t.Setenv("GIT_CONFIG_COUNT", "1")

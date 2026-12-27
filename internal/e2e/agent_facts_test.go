@@ -100,7 +100,7 @@ type agentFacts struct {
 // by its path: that it is one file, and that Delete and Link would refuse
 // it. Nothing runs: the probe is fake.
 func TestTheAppHearsWhatEachAgentHas(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testcheck.Home(t, t.TempDir())
 	data := t.TempDir()
 	st := store.New(data)
 	all := knownagents.All("")
