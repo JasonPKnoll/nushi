@@ -598,9 +598,9 @@ jobs:
           go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile
           go test -run 'TestOwnDataFolder|TestWTDefaultLine|TestMachineFragment|TestStopEvent|TestKeepAwake' ./cmd/nushid
 
-  # The Windows app built (ADR 0125), build only: CI's one compile of its C++ runner (WebView2's host, ADR 0134),
-  # whose first build fetches WebView2's pinned SDK. Nothing of it runs here. Unmeasured yet: 30, as the Linux
-  # package's cold build.
+  # The Windows app built (ADR 0125): CI's one compile of its C++ runner (WebView2's host, ADR 0134), whose first
+  # build fetches WebView2's pinned SDK. Of the app, only the registry's test runs here. Unmeasured yet: 30, as the
+  # Linux package's cold build.
   windows-app:
     name: App build (Windows)
     needs: changes
@@ -623,6 +623,9 @@ jobs:
       - *flutter
       - working-directory: app
         run: flutter build windows
+      # The registry's calls Start at login makes, against an app hive of the test's own (ADR 0180): elsewhere they skip.
+      - working-directory: app
+        run: flutter test test/registry_windows_test.dart
 
   # The Mac app packaged as a release packages it (tools/release.sh's app part, make package: every Runner Swift file,
   # the plugins, the bundle, signed ad hoc and checked by tools/check-bundle.sh), then signed again with a test identity.

@@ -51,13 +51,18 @@ final class LoginItemSync {
   /// Sets Start at login to [on], as Settings › General's switch does, and
   /// ends once the system has it.
   Future<void> set({required bool on}) {
-    _taking = true; // given below, not again by the listener
+    _take(on);
+    return _next(() => _give(fromSwitch: true));
+  }
+
+  /// Updates the setting without the listener giving it back to the system.
+  void _take(bool on) {
+    _taking = true;
     try {
       startAtLogin.value = on;
     } finally {
       _taking = false;
     }
-    return _next(_give);
   }
 
   /// Opens the system's settings where the user allows it, and takes
@@ -94,12 +99,7 @@ final class LoginItemSync {
       // Turned on before the file had it, or changed in the system's
       // settings since: the setting takes it.
       loginItemSeen.value = on;
-      _taking = true;
-      try {
-        startAtLogin.value = on;
-      } finally {
-        _taking = false;
-      }
+      _take(on);
       return;
     }
     loginItemSeen.value = on;
@@ -107,13 +107,30 @@ final class LoginItemSync {
   }
 
   /// Gives the system the setting, when it says otherwise.
-  Future<void> _give() async {
+  Future<void> _give({bool fromSwitch = false}) async {
     final want = startAtLogin.value;
     if (status.value case final s? when (s != LoginItemState.off) == want) {
       loginItemSeen.value = want;
       return;
     }
-    _took(await native.loginItem.set(on: want));
+    try {
+      final answer = await native.loginItem.set(on: want);
+      _took(answer);
+      if (answer != null && (answer != LoginItemState.off) != want) {
+        throw const LoginItemRefused('Couldn’t change Start at login.');
+      }
+    } on Object catch (error) {
+      // Undo a failed switch or an impossible setting, unless another
+      // edit came in during the call. A transient error at launch leaves
+      // the file alone so a later look can try again.
+      final s = status.value;
+      if ((fromSwitch || error is LoginItemRefused) &&
+          startAtLogin.value == want &&
+          s != null) {
+        _take(s != LoginItemState.off);
+      }
+      rethrow;
+    }
   }
 
   void _took(LoginItemState? s) {

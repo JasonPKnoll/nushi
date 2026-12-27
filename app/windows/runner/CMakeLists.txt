@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "file_stream.cpp"
   "flutter_window.cpp"
+  "login_start.cpp"
   "main.cpp"
   "utils.cpp"
   "web_files.cpp"
