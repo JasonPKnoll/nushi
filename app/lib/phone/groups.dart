@@ -8,10 +8,18 @@ import 'package:nushi/theme/theme.dart';
 /// Rows of one subject on a card of the phone's (New chat, Settings), a
 /// hairline between them, under its [title] if it has one.
 class PhoneGroup extends StatelessWidget {
-  const new({required this.rows, super.key, this.title = ''});
+  const new({
+    required this.rows,
+    super.key,
+    this.title = '',
+    this.dividerInset = 16,
+  });
 
   final String title;
   final List<Widget> rows;
+
+  /// Zero for lists of choices, so the lines span the selection's width.
+  final double dividerInset;
 
   /// The room at a card's sides.
   static const margin = 12.0;
@@ -46,7 +54,7 @@ class PhoneGroup extends StatelessWidget {
                     if (i > 0)
                       Container(
                         height: 1,
-                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                        margin: EdgeInsets.symmetric(horizontal: dividerInset),
                         color: t.line,
                       ),
                     row,

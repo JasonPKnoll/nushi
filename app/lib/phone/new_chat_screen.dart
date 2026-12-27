@@ -263,6 +263,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
     final more = offered.length - shown.length;
     return PhoneGroup(
       title: 'Agent',
+      dividerInset: 0,
       rows: [
         if (offered.isEmpty && agents.isNotEmpty)
           Padding(
@@ -323,6 +324,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
     final more = _recent.length - shown.length;
     return PhoneGroup(
       title: 'Folder',
+      dividerInset: 0,
       rows: [
         for (final f in shown) folder(f),
         if (more > 0) _more(more, 'folders', () => setState(() => _all = true)),

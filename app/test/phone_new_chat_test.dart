@@ -7,13 +7,16 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/controls/settled.dart';
-import 'package:nushi/controls/widgets.dart' show ToastCard;
+import 'package:nushi/controls/widgets.dart' show Button, ToastCard;
 import 'package:nushi/daemon/daemon.dart';
 import 'package:nushi/flutter_ui.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/phone/chat_screen.dart';
+import 'package:nushi/phone/groups.dart';
+import 'package:nushi/phone/phone_app.dart';
 import 'package:nushi/phone/start_bar.dart';
 import 'package:nushi/phone/start_failure.dart';
+import 'package:nushi/theme/theme.dart';
 
 import 'fake_daemon.dart';
 import 'harness.dart';
@@ -81,6 +84,45 @@ void main() {
     expect(fake.started.single.folder, shop);
     await endPhone(tester, phone);
   });
+
+  for (final MapEntry(key: name, value: screen) in iPhones.entries) {
+    testWidgets('choices, dividers and Start chat line up on $name', (
+      tester,
+    ) async {
+      final phone = await openNewChat(
+        tester,
+        _fake(manyFolders()),
+        size: screen.size,
+        insets: screen.insets,
+        brightness: .light,
+      );
+      await pickRow(tester, 'Codex');
+      await pickRow(tester, 'seeds', '/Users/me/play');
+      await tester.ensureVisible(find.byType(PhoneGroup).first);
+      await tester.pumpAndSettle();
+      final rows = find.byType(PhoneChoice);
+      final card = tester.getRect(rows.first);
+      final line = NushiTheme.of(tester.element(rows.first)).t.line;
+      final dividers = find.descendant(
+        of: find.byType(PhoneGroup),
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == line,
+        ),
+      );
+      expect(dividers, findsWidgets);
+      for (final parts in [rows, dividers]) {
+        for (final part in tester.widgetList<Widget>(parts)) {
+          final rect = tester.getRect(find.byWidget(part));
+          expect((rect.left, rect.right), (card.left, card.right));
+        }
+      }
+      final start = tester.getRect(find.widgetWithText(Button, 'Start chat'));
+      expect(start.right, card.right);
+      if (screen.size.height > screen.size.width) expect(start.left, card.left);
+      await render(tester, find.byType(PhoneApp), 'new_chat_picked_$name');
+      await endPhone(tester, phone);
+    });
+  }
 
   group('many agents', () {
     testWidgets('three show, in their order, then how many more: another '

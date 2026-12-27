@@ -70,7 +70,10 @@ class StartBar extends StatelessWidget {
               child: SizedBox(height: 0, child: ToastAnchor()),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: PhoneGroup.margin,
+                vertical: 8,
+              ),
               child: LayoutBuilder(
                 // On one line on a phone's side, whose height is the lists'.
                 builder: (context, box) =>
