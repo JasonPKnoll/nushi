@@ -208,19 +208,26 @@ end;
   starts a program that's gone when a notification is clicked. }
 procedure RemoveAppEntries();
 var
-  App, Command: String;
+  App, Command, Icon: String;
 begin
   App := ExpandConstant('{app}\nushi.exe');
   if RegQueryStringValue(HKCU, RunKey, LoginValue, Command) and
-    ((CompareText(Command, '"' + App + '" -login') = 0) or (CompareText(Command, App + ' -login') = 0)) then
+    ((Command = '"' + App + '" -login') or
+     ((Pos(' ', App) = 0) and (Command = App + ' -login'))) then
   begin
     RegDeleteValue(HKCU, RunKey, LoginValue);
     RegDeleteValue(HKCU, ApprovedKey, LoginValue);
   end;
-  RegDeleteKeyIncludingSubkeys(HKCU, AppIdKey);
+  { Copies share the id. Check both paths in case a different copy
+    has registered its own icon or activation command since setup. }
   if RegQueryStringValue(HKCU, ActivatorKey + '\LocalServer32', '', Command) and
-    ((CompareText(Command, '"' + App + '"') = 0) or (CompareText(Command, App) = 0)) then
+    ((Command = '"' + App + '"') or ((Pos(' ', App) = 0) and (Command = App))) then
+  begin
+    if RegQueryStringValue(HKCU, AppIdKey, 'IconUri', Icon) and
+      (Icon = ExpandConstant('{app}\app_icon.png')) then
+      RegDeleteKeyIncludingSubkeys(HKCU, AppIdKey);
     RegDeleteKeyIncludingSubkeys(HKCU, ActivatorKey);
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

@@ -182,8 +182,8 @@ The installer runs as you and never asks for admin rights. Inno Setup builds it 
   - The last page's Launch Nushi opens the shortcut. It's ticked by default and skipped in a silent run.
 - **Limits:** The uninstaller removes what the installer wrote and what the app writes that names the install. The data folder `%LOCALAPPDATA%\Nushi` and the assistant's home `%USERPROFILE%\.nushi\assistant` stay.
   - While Nushi is open or the stop helper cannot run, the installer and uninstaller change nothing. A silent run waits on the Retry box unless it has `/SUPPRESSMSGBOXES`, which fails it at once.
-  - The uninstaller deletes Start at login's `Nushi daemon` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` only when it starts this install's `nushi.exe`, with its `StartupApproved` record.
-  - It deletes `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`, the app's registration for notifications.
+  - The uninstaller deletes Start at login's `Nushi daemon` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` only when it starts this install's `nushi.exe` with exactly `-login`, along with its `StartupApproved` record.
+  - It deletes `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`, the app's registration for notifications, only when the icon and activation command both point to this install.
   - It deletes `HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}`, the COM server a click on a notification starts, only when its `LocalServer32` is this install's `nushi.exe`.
   - Nothing goes under `HKLM` or Program Files. The build job has a read-only token.
 - **Not covered:** The installer lacks a signature, so SmartScreen warns. Its `.sha256` comes from the same release and checks only download integrity.

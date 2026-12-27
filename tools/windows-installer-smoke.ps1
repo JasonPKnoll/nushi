@@ -148,6 +148,7 @@ $activatorKey = 'HKCU:\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4
 New-ItemProperty $run -Name 'Nushi daemon' -Value "`"$app\nushi.exe`" -login" -PropertyType String -Force | Out-Null
 New-Item -Force $appIdKey | Out-Null
 New-ItemProperty $appIdKey -Name DisplayName -Value 'Nushi' -PropertyType String -Force | Out-Null
+New-ItemProperty $appIdKey -Name IconUri -Value "$app\app_icon.png" -PropertyType String -Force | Out-Null
 New-Item -Force "$activatorKey\LocalServer32" -Value "`"$app\nushi.exe`"" | Out-Null
 $code = Run-Setup (Join-Path $app 'unins000.exe') 'uninstall'
 if ($code -ne 0) { Fail "the uninstall exited $code" }
@@ -167,3 +168,23 @@ if (Test-Path $activatorKey) { Fail "the notifications' COM server is still ther
 if (-not (Test-Path $kept)) { Fail "the uninstall removed the data folder's files" }
 if (-not (Test-Path (Join-Path $devData 'nushid.log'))) { Fail "the uninstall removed the daemon's data" }
 Write-Host "uninstalled, the data folder kept"
+
+# A different copy owns the shared notification id and COM registration.
+# The login flag also has to have the exact spelling the runner accepts.
+$code = Run-Setup $Setup 'reinstall'
+if ($code -ne 0) { Fail "the reinstall exited $code" }
+$otherLogin = '"' + $app + '\nushi.exe" -LOGIN'
+$otherServer = '"' + $other + '\nushi.exe"'
+New-ItemProperty $run -Name 'Nushi daemon' -Value $otherLogin -PropertyType String -Force | Out-Null
+New-Item -Force $appIdKey | Out-Null
+New-ItemProperty $appIdKey -Name IconUri -Value "$other\app_icon.png" -PropertyType String -Force | Out-Null
+New-Item -Force "$activatorKey\LocalServer32" -Value $otherServer | Out-Null
+$code = Run-Setup (Join-Path $app 'unins000.exe') 'uninstall-other'
+if ($code -ne 0) { Fail "the second uninstall exited $code" }
+Wait-Gone
+if ((Login-Entry).'Nushi daemon' -cne $otherLogin) { Fail 'changed the other login entry' }
+if ((Get-ItemPropertyValue $appIdKey IconUri) -cne "$other\app_icon.png") { Fail 'changed the other icon' }
+if ((Get-Item "$activatorKey\LocalServer32").GetValue('') -cne $otherServer) { Fail 'changed the other server' }
+Remove-ItemProperty $run -Name 'Nushi daemon'
+Remove-Item -Recurse $appIdKey, $activatorKey
+Write-Host 'kept the other registrations'
