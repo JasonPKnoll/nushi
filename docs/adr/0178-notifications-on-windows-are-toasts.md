@@ -14,7 +14,8 @@ On the Mac and Linux, a chat's prompt, its question and its turn's end notify, a
 ## Consequences
 - Nushi's taskbar button goes by its id, not by `nushi.exe`'s path: a `nushi.exe` pinned to the taskbar before this is a button apart from the running window's.
 - The registry keeps the registration after Nushi is removed, unless its uninstaller takes it away.
-- A chat's prompt, question and turn's end, and a device paired without this PC's Allow, notify on Windows as on the Mac, and a click opens the chat (or Settings › Remote access), a toast left from an earlier run's too; with Nushi not running, the click starts it. A toast left in the notification centre keeps its chat's title and failure until it's dismissed, the chat is opened or deleted while Nushi runs, or the needs-you is answered.
+- Windows shows notifications for prompts, questions, turn endings and devices paired without this PC's Allow, as on the Mac. Clicking one opens the chat or Settings › Remote access. A click can start the installed app.
+- Once the daemon lists the chats, the app reads the tags of toasts still in the notification centre under its AppUserModelID. As on the Mac, it tracks them across launches so opening or deleting a chat clears its notifications and an answered prompt goes away. Pairing notifications stay separate.
 - Settings › General's Taskbar badge works on Windows.
 - Any program of the user's can send the class a click: it can open a chat by its id, or Settings › Remote access, and bring the window up, nothing more.
 

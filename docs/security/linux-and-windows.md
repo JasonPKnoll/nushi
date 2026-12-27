@@ -377,9 +377,11 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 
 ### Notifications on Windows
 
+- **Reads:** After the first chat list, the runner reads toast tags and groups for Nushi's AppUserModelID. Only tags go to the app.
 - **Sends:** The runner hands each toast to Windows in-process through `Windows.UI.Notifications`. As on the Mac, the title names the agent and event. The body holds the chat's title and any failure.
 - **Limits:** The app writes the toast's XML and escapes every text, so agent text can't add images, buttons, sounds or another launch.
   - It leaves out control characters, caps the title at 200 characters and the body at 600.
+  - A retained chat tag can clear an old notification. It cannot open a chat or answer a prompt.
   - Open Notifications… starts Explorer with `ms-settings:notifications`.
 - **Not covered:** Windows keeps toasts in the notification centre, and may show them on the lock screen if your settings allow it.
 - **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/alerts.cpp`, `app/lib/alerts/toast_xml.dart`.

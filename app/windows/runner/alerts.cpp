@@ -93,6 +93,13 @@ void Alerts::Handle(const flutter::MethodCall<EncodableValue>& call,
     auto group = Text(*map, "group");
     if (!xml || !tag || !group) return result->Error("bad-args", "No toast");
     hr = toasts_.Show(*xml, *tag, *group);
+  } else if (method == "delivered") {
+    std::vector<Toasts::Name> shown;
+    hr = toasts_.Delivered(&shown);
+    if (FAILED(hr)) return Failed(*result, hr);
+    EncodableList tags;
+    for (const auto& name : shown) tags.emplace_back(Narrow(name.tag));
+    return result->Success(EncodableValue(std::move(tags)));
   } else if (method == "withdraw") {
     const auto* list = std::get_if<EncodableList>(args);
     if (list == nullptr) return result->Error("bad-args", "No tags");

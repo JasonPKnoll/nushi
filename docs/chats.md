@@ -719,7 +719,8 @@ The [assistant](assistant.md) works in its own home. Its [single chat](adr/0168-
 
 **Settings › General › Notifications** controls sound and the badge: the Dock's on Mac, the app icon's on Linux, the taskbar button's on Windows. Sound starts off. The badge counts chats that need you. Notifications appear when another chat or app is in front. Opening the chat clears them.
 
-- Clicking a notification opens its chat. On Mac, it also starts Nushi if it's closed.
+- Clicking a notification opens its chat. On Mac and Windows, it also starts Nushi if it's closed.
+- On Mac and Windows, Nushi checks saved notifications after it loads your chats. It clears those for the chat in front, deleted chats and prompts that no longer need an answer.
 - A question or permission request clears when the agent no longer needs an answer. If the agent stops, the card expires. Answer any new request on its new card.
 - A completion waits two seconds in case the agent continues. A failed turn or crash shows the error. Stopping a turn sends no notification.
 - A [Claude workflow](adr/0141-a-workflow-shows-its-plan.md) reports its result once. Stopped workflows use the failure setting.

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/alerts/alerts.dart';
 import 'package:nushi/alerts/alerts_windows.dart';
+import 'package:nushi/alerts/pairing_alerts.dart';
 import 'package:nushi/alerts/toast_xml.dart';
 import 'package:nushi/gen/nushi/v1/nushi.pb.dart';
 import 'package:nushi/native/native.dart';
@@ -17,6 +18,7 @@ const _channel = MethodChannel('nushi/alerts');
 /// The runner, faked: the calls it was sent, and its answer to "status".
 class _Runner {
   final calls = <MethodCall>[];
+  final shown = <String, String>{}; // tag to group, retained across launches
   String? status;
 }
 
@@ -26,7 +28,20 @@ _Runner _fake(WidgetTester tester) {
     c,
   ) async {
     runner.calls.add(c);
-    return c.method == 'status' ? runner.status : null;
+    switch (c.method) {
+      case 'status':
+        return runner.status;
+      case 'delivered':
+        return runner.shown.keys.toList();
+      case 'post':
+        final args = c.arguments as Map;
+        runner.shown[args['tag'] as String] = args['group'] as String;
+      case 'withdraw':
+        (c.arguments as List).forEach(runner.shown.remove);
+      case 'clear':
+        runner.shown.removeWhere((_, group) => group == c.arguments);
+    }
+    return null;
   });
   addTearDown(
     () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -243,5 +258,51 @@ void main() {
 
     await _send(tester, 'open', 'b');
     expect(d.selectedId, 'b');
+  });
+
+  testWidgets('after restart, a deleted chat and an answered prompt go, '
+      'a waiting prompt stays and opening a chat clears its toast', (
+    tester,
+  ) async {
+    final runner = _fake(tester);
+    native.alerts = const WindowsAlertCenter();
+    final fake = FakeDaemon([
+      chat('a', 'claude', 'Fix the login'),
+      chat('b', 'codex', 'Tidy the docs', age: 1),
+      chat('c', 'claude', 'Fix the tests', status: ChatStatus(waiting: true)),
+    ]);
+    final d = await fake.connect(tester);
+    final first = ChatAlerts(d);
+    fake.emit(
+      EventsResponse(
+        chatId: 'b',
+        status: ChatStatus(ended: TurnEnd.TURN_END_FAILED),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(runner.shown, {'b/ended': 'b'});
+    first.dispose();
+    runner.shown.addAll({
+      'b/permission': 'b',
+      'c/question': 'c',
+      'gone/ended': 'gone',
+      'paired:phone': remoteAlertTarget,
+    });
+
+    final second = ChatAlerts(d);
+    addTearDown(() {
+      second.dispose();
+      d.dispose();
+    });
+    await tester.pump();
+    expect(runner.shown, {
+      'b/ended': 'b',
+      'c/question': 'c',
+      'paired:phone': remoteAlertTarget,
+    });
+    await _send(tester, 'open', 'b');
+    fake.emit(EventsResponse(chatId: 'c', status: ChatStatus()));
+    await tester.pump();
+    expect(runner.shown, {'paired:phone': remoteAlertTarget});
   });
 }

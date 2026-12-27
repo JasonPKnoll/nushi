@@ -20,6 +20,13 @@ class Toasts {
   HRESULT Show(const std::wstring& xml, const std::wstring& tag,
                const std::wstring& group);
 
+  // The app's toasts still in the notification centre, across launches.
+  struct Name {
+    std::wstring tag;
+    std::wstring group;
+  };
+  HRESULT Delivered(std::vector<Name>* names);
+
   // Takes back every toast whose tag is one of |tags|, in any group.
   HRESULT Withdraw(const std::vector<std::wstring>& tags);
 

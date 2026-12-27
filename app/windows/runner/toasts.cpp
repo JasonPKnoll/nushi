@@ -92,8 +92,7 @@ HRESULT Toasts::Show(const std::wstring& xml, const std::wstring& tag,
   return notifier->Show(toast.Get());
 }
 
-HRESULT Toasts::Withdraw(const std::vector<std::wstring>& tags) {
-  if (tags.empty()) return S_OK;
+HRESULT Toasts::Delivered(std::vector<Name>* names) {
   ComPtr<ui::IToastNotificationHistory> history;
   HRESULT hr = History(&history);
   if (FAILED(hr)) return hr;
@@ -108,9 +107,6 @@ HRESULT Toasts::Withdraw(const std::vector<std::wstring>& tags) {
   UINT32 count = 0;
   hr = shown->get_Size(&count);
   if (FAILED(hr)) return hr;
-  // The pairs to take back, read first: the list is the history's as it
-  // was asked for.
-  std::vector<std::pair<std::wstring, std::wstring>> gone;
   for (UINT32 i = 0; i < count; i++) {
     ComPtr<ui::IToastNotification> toast;
     ComPtr<ui::IToastNotification2> named;
@@ -120,12 +116,21 @@ HRESULT Toasts::Withdraw(const std::vector<std::wstring>& tags) {
         FAILED(named->get_Group(group.GetAddressOf()))) {
       continue;
     }
-    std::wstring t = Text(tag);
-    if (std::find(tags.begin(), tags.end(), t) != tags.end()) {
-      gone.emplace_back(std::move(t), Text(group));
-    }
+    names->push_back({Text(tag), Text(group)});
   }
-  for (const auto& [tag, group] : gone) {
+  return S_OK;
+}
+
+HRESULT Toasts::Withdraw(const std::vector<std::wstring>& tags) {
+  if (tags.empty()) return S_OK;
+  std::vector<Name> shown;
+  HRESULT hr = Delivered(&shown);
+  if (FAILED(hr)) return hr;
+  ComPtr<ui::IToastNotificationHistory> history;
+  hr = History(&history);
+  if (FAILED(hr)) return hr;
+  for (const auto& [tag, group] : shown) {
+    if (std::find(tags.begin(), tags.end(), tag) == tags.end()) continue;
     hr = history->RemoveGroupedTagWithId(Ref(tag).Get(), Ref(group).Get(),
                                          Ref(app_).Get());
     if (FAILED(hr)) return hr;

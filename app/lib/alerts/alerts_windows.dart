@@ -41,6 +41,11 @@ class WindowsAlertCenter implements AlertCenter {
     'xml': toastXml(chat: chat, title: title, body: body, sound: sound),
   });
 
+  // A chat id and its slot together fit in a tag, unchanged by toastKey.
+  @override
+  Future<List<String>> delivered() async =>
+      await _channel.invokeListMethod<String>('delivered') ?? const [];
+
   @override
   Future<void> withdraw(List<String> ids) async {
     if (ids.isEmpty) return;
