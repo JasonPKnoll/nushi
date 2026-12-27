@@ -25,4 +25,4 @@ The daemon builds and answers on Windows (ADR 0124). The app reaches the OS only
 
 **Amendment (2026-11-20): `AppInstall.canStop` is gone.** Windows stops its daemon by the stop event its pid names ([ADR 0134](0134-the-apps-capabilities-on-windows.md)), so every platform's install stops the daemon and the flag answered true everywhere. Restart daemon is offered wherever the app has a packaged daemon (`restartsDaemon`); a daemon that doesn't stop when asked still says how to end it by hand (`stopByHand`).
 
-**Amendment (2026-12-27):** notifications, named among what was off, are on: toasts under an AppUserModelID the runner registers ([ADR 0178](0178-notifications-on-windows-are-toasts.md)).
+**Amendment (2026-12-27) for notifications and Start at login.** Windows now shows toasts under an AppUserModelID the runner registers ([ADR 0178](0178-notifications-on-windows-are-toasts.md)). Start at login runs the daemon alone through the user's Run key ([ADR 0180](0180-start-at-login-on-windows-is-a-run-key-value.md)).

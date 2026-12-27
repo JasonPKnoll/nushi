@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -290,13 +289,14 @@ func (a *Agent) Why() string {
 	return how
 }
 
-// endedHow is how a process ended, in a few words: "exit 1", or the
+// endedHow is how a process ended, in a few words: "exit 1" (on Windows
+// "exit 0xC0000005" for a code with its top bit set: exitCode), or the
 // signal that ended it ("SIGKILL").
 func endedHow(ps *os.ProcessState) string {
 	if sig, ok := killedBy(ps); ok {
 		return sig
 	}
-	return "exit " + strconv.Itoa(ps.ExitCode())
+	return "exit " + exitCode(ps.ExitCode())
 }
 
 // exited logs the agent's process ending: its exit code or signal, how

@@ -12,12 +12,11 @@ import 'package:nushi/settings/fonts_windows.dart';
 import 'package:nushi/spelling/speller_windows.dart';
 import 'package:nushi/web/web_views_windows.dart';
 
-/// Windows's implementation of each native capability (ADR 0125, 0134):
-/// Explorer, the shell's associations, the clipboard and the spell checker
-/// (none without a dictionary for the user's language) through FFI; a
-/// preview's page and the diagrams in WebView2s through the runner's
-/// channel, a browser tab still a placeholder; notifications as toasts
-/// the runner shows (ADR 0178); Start at login does nothing for now.
+/// Windows uses FFI for Explorer, the shell's associations, the clipboard
+/// and spell checking (with a dictionary for the user's language).
+/// The runner hosts previews, diagrams and browser tabs in WebView2
+/// (ADR 0134, 0176, 0179) and shows toasts (ADR 0178). Start at login
+/// uses the user's Run key (ADR 0180).
 Native windowsNative() => Native(
   alerts: const WindowsAlertCenter(),
   clipboard: const WindowsClipboardFiles(),
@@ -27,7 +26,7 @@ Native windowsNative() => Native(
   fileModes: const WindowsFileModes(),
   fonts: const WindowsFonts(),
   install: WindowsAppInstall(),
-  loginItem: const WindowsLoginItem(),
+  loginItem: WindowsLoginItem(),
   speller: WindowsSpeller.open(),
   web: const WindowsWebViews(),
   window: const WindowsWindow(),

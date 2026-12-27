@@ -321,9 +321,26 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 - **Writes:** The app stores `app.json`, `app.log` and `themes/` in the daemon's data folder (`%LOCALAPPDATA%\Nushi` or `NUSHI_DATA`).
 - **Runs:** If no daemon answers, the app starts a detached `nushid.exe` beside `nushi.exe`, never from `PATH`.
   - It copies startup errors from stderr into `app.log`. It removes all `NUSHI_*` and `NUSHID_*` variables from the inherited environment, then adds `NUSHID_DATA`.
+  - `nushi.exe -login` starts only that `nushid.exe`, detached and with no window, then exits (ADR 0180, for Start at login). The daemon gets the session's environment as Windows gives it, as Linux's autostart entry does.
 - **Limits:** The app stops the daemon only through its stop event. The daemon creates `Local\nushid-<pid>-stop` in the session namespace with the default DACL (your processes only). It ignores a preexisting event.
   - The app gets the PID from Ping over the socket and requests only permission to set the event. The daemon handles it like SIGTERM. Paired devices get no PID.
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+
+### Start at login on Windows
+
+Start at login adds an entry to your Run key, which Windows runs as you each time you log in. Anything running as you can change it or the program it names.
+
+- **Writes:** Start at login sets `Nushi daemon` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` to `"<folder>\nushi.exe" -login`, the app's own path quoted whole, and deletes it when turned off.
+  - The app writes or deletes it at startup and when `startup.startAtLogin` changes. As on Mac and Linux, a deletion by hand since the last check updates the setting.
+  - It only replaces or deletes a command with `-login` alone that names this executable (even if renamed) or another `nushi.exe`. It leaves other values alone.
+  - The entire quoted command must fit [Windows’ 260-character limit](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys). The switch reports a path that’s too long or a name already in use.
+  - An entry naming another copy's `nushi.exe` that's still there counts as on, and keeps starting that copy at login until you turn the switch off, or off and on in the copy you want.
+- **Reads:** It reads the same name under `Explorer\StartupApproved\Run`, where Startup apps keeps an entry turned off, and never writes there.
+- **Runs:** At login, `nushi.exe -login` starts only the `nushid.exe` in its own folder, never from `PATH`. See [How the Windows app starts and stops the daemon](#how-the-windows-app-starts-and-stops-the-daemon).
+  - Open Startup apps runs `explorer.exe ms-settings:startupapps` from `%SystemRoot%`.
+- **Not covered:** A copy of Nushi in a folder another account can write lets that account choose what runs at your login.
+  - Deleting the app leaves the value, as no uninstaller removes it yet: Windows tries it at each login, and a `nushi.exe` put at that path later runs then. Turn Start at login off before you delete the app.
+- **See:** [ADR 0180](../adr/0180-start-at-login-on-windows-is-a-run-key-value.md).
 
 ### Programs and pages the Windows app opens
 
@@ -403,5 +420,6 @@ With auto-detect on, anyone who answers `wpad` on your network can choose the da
 
 ### Not on Windows yet
 
-- **Limits:** Start at login has no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
-- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
+- **Limits:** For differences between Mac and Windows previews, see [Web views](web-views.md#pages-on-windows-no-cookies).
+  - Browser tabs show in the app but have no Find in a page, and a site's page in one can still open a WebSocket to the local network, among the block's gaps ([Web views](web-views.md#browser-tabs-on-windows-the-local-network-block)).
+- **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0176](../adr/0176-browser-tabs-in-webview2.md).

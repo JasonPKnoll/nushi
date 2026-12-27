@@ -10,13 +10,13 @@ Open **Settings › Agents** to check the version and path of each CLI. If you s
 | --- | --- | --- |
 | [Claude](#claude) | `claude` | No Node required |
 | [Codex](#codex) | `codex` | No Node required, even for an npm install |
-| [Ante](#ante) | `ante` | 0.2.14 or later. Also checks `~/.ante/bin/ante`. |
+| [Ante](#ante) | `ante` | 0.2.14 or later. Also checks `~/.ante/bin/ante`, on Windows with one of `PATHEXT`'s extensions (`ante.exe`). |
 | [oh-my-pi](#oh-my-pi) | `omp` | Tested with 18.12.6 |
 | [OpenCode](#opencode) | `opencode` | 2.0.0 or later. Version 1 (`opencode-ai`) won't work. |
 | [Pi](#pi) | `pi` | 0.80.4 or later |
 | [PiG](#pig) | `pig` | Supports 0.8.0 and 0.5.3 |
 | [Freehand](#freehand) | `freehand` | 0.1.6 or later |
-| [Antigravity](#antigravity) | `agy` | 1.5.25 or later. Also checks `~/.local/bin`. |
+| [Antigravity](#antigravity) | `agy` | 1.5.25 or later. Also checks `~/.local/bin`, on Windows with one of `PATHEXT`'s extensions. |
 
 Nushi runs each CLI for up to 10 seconds to check its version. It also checks Claude's login and whether Freehand supports `freehand acp`. These checks run with your full permissions. A CLI can write files just as it can when you start it yourself.
 

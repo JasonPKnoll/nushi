@@ -134,7 +134,7 @@ Git ignores `go.work`. In a workspace, `make lint` builds golangci-lint in `bin/
 - macOS runs Go lint and Mac-specific Go packages in parallel, then Swift tests. `make test-app SET=macos` covers goldens and Apple Color Emoji. Packaging runs `tools/release.sh 0.0.0-ci app` with ad hoc signing and checks a disposable certificate.
 - Linux runs proto and Dart checks, package tests, `make test-web` in Chrome and `tools/release.sh 0.0.0-ci relay`. Run `make web-fonts` after Flutter changes and `make web-cut` after `app/fonts` changes. Linux also runs the full Go suite with `-race`, `go mod tidy -diff`, `make lint-linux` and `make lint-windows` (ADRs 0101 and 0124).
 - Linux splits the remaining app tests across five shards (`make test-app SET=linux SHARD=1/5`). Ubuntu 22.04 builds amd64 and arm64 packages with `tools/release.sh 0.0.0-ci linux` and glibc 2.34 or earlier. `tools/linux-smoke.sh` installs into a temporary home and checks the daemon connection on a virtual display. CI saves a screenshot. amd64 also runs `tools/linux-channels.sh` (ADR 0104).
-- Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125).
+- Windows builds the daemon and runs selected tests. App changes also trigger `flutter build windows` in `app/`. This compiles the C++ runner with the pinned WebView2 SDK without launching it (ADR 0125). That job also runs `flutter test test/registry_windows_test.dart`, the registry's calls against an app hive of its own (ADR 0180).
 
 ### CI caches
 
@@ -184,8 +184,9 @@ On Mac, `orb create arch nushi-linux` creates an OrbStack machine. Copy the file
 For daemon tests, install Go and clone with `core.autocrlf` set to false to avoid gofmt changes. Neither make nor cgo is necessary (ADR 0124). The full suite assumes Unix paths, permissions and signals. The Windows job builds the daemon and runs these tests.
 
 - `GOOS=windows CGO_ENABLED=0 go build ./...`
-- `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave`
-- `go test -run '^TestPipe' ./internal/agentproc`
+- `go test ./internal/procgroup ./internal/filelock ./internal/logs ./internal/shellenv ./internal/batchfile ./internal/terminal ./internal/proctree ./internal/footprint ./internal/keychain ./internal/sysproxy ./internal/regularfile ./internal/filesave ./internal/claude`
+- `go test -run '^TestPipe|TestBareOnWindows|TestExitCodeOnWindows' ./internal/agentproc`
+- `go test -run TestLookPathAlsoTakesExtensions ./internal/features/agents`
 - `go test -run 'TestAlive|TestOpenWindows' ./internal/claudehistory`
 - `go test -run TestReadCountsLinks ./internal/filewatch`
 - `go test -run 'TestReplaceInKeepsAccess|TestReplaceInNeedsNoListRight' ./internal/atomicfile`
@@ -202,7 +203,9 @@ Install Flutter and Visual Studio Build Tools with the C++ desktop workload (ADR
 
 Rebuild both binaries after pulling changes. Windows locks running executables. Restart daemon (Ctrl+K) or Task Manager can stop `nushid.exe`.
 
-From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart`. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
+The App build (Windows) job also tests the runner's browser tab rules (ADR 0176) against `app/test/browser_local_hosts.txt`, the list `browser_local_test.dart` reads: `cmake -S app/windows/runner/test -B build/runner-test`, `cmake --build build/runner-test --config Release`, then `ctest --test-dir build/runner-test -C Release`.
+
+From the app directory, run `flutter test test/fonts_windows_test.dart test/shell_windows_test.dart test/registry_windows_test.dart`. CI's Windows app build runs the last, the registry's calls against an app hive of its own. See `test/*_windows_test.dart` for platform-specific cases. For diagram tests, run `make mermaid` or `go run ./tools/mermaid` at the root. The WebView2 integration test uses `NUSHI_DATA=C:\nd flutter test integration_test/windows_web_views_test.dart -d windows` (ADR 0134). Use a fresh test path for that example.
 
 ## Install, releases, logs
 

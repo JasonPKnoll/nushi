@@ -12,6 +12,8 @@ A repository, skill author, model or background shell can choose a file that sta
   <tmp>/claude-<uid>/<project>/<session>/tasks/<id>.output
   ```
   - `<tmp>` uses the daemon's `$CLAUDE_CODE_TMPDIR` or defaults to `/tmp`.
+  - On Windows it is `<tmp>\claude\<project>\<session>\tasks\<id>.output`, `<tmp>` being the user's temp folder (`TEMP`, else `TMP`, as Node reads it). Node has no uid there.
+  - Windows' names are matched with ASCII letters' case ignored and every other character as it is. That's stricter than NTFS, which folds other letters' case too (`É` is `é`), so a path that differs only in such a letter's case is refused, not read.
 - **Limits:**
   - The daemon checks for a regular file before opening it and again on the open handle.
   - It never waits on a FIFO or opens a device. It follows links only where the agent does.

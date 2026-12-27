@@ -25,6 +25,12 @@ Track planned work in [GitHub issues](https://github.com/afrase/nushi/issues). F
 - After Revoke, a device beyond 30 days or the eight IDs the daemon monitors can remain listed without access. To unpair it after a restart, the daemon must remember which ID each device received. Today `told` lives only in memory.
 - Remote access repeats its heading in Settings. Remove the duplicate when the widget switches to rows.
 
+### Browser tabs on Windows
+
+- [WebSockets](adr/0176-browser-tabs-in-webview2.md). WebView2's request filter never sees them, so a site's page in a tab can open one to this computer or the local network. Block them with a `declarativeNetRequest` extension, or Chromium's Local Network Access once WebView2's runtime has it.
+- A site's page the user leaves for a local one can still send, for 2 s, a request with no `Origin` or `Referer` to that page's origin: WebView2 doesn't say which document sent a request ([ADR 0176](adr/0176-browser-tabs-in-webview2.md)). The same extension, or Local Network Access, would close it.
+- Find in a page has no Windows script yet ([ADR 0143](adr/0143-a-page-finds-with-a-script-of-its-own.md)).
+
 ### Reports to reproduce
 
 - If Reload duplicates a message again, check the app rendering. `reload_test.go` found one copy of each item.

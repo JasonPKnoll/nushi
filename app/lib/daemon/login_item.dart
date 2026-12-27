@@ -3,14 +3,16 @@ import 'dart:io';
 import 'package:nushi/controls/widgets.dart';
 import 'package:nushi/daemon/login_item_sync.dart';
 import 'package:nushi/flutter_ui.dart';
+import 'package:nushi/native/conventions.dart';
 import 'package:nushi/native/native.dart';
 import 'package:nushi/settings/settings.dart' show startAtLogin;
 import 'package:nushi/settings/settings_rows.dart';
 import 'package:nushi/theme/theme.dart';
 
-/// What starts the daemon at login (ADR 0036, 0104): on the Mac, the
-/// app's launch agent (`login_item_macos.dart`); on Linux, an XDG
-/// autostart entry (`login_item_linux.dart`). Each call answers its state
+/// What starts the daemon at login (ADR 0036, 0104, 0180): on the Mac,
+/// the app's launch agent (`login_item_macos.dart`); on Linux, an XDG
+/// autostart entry (`login_item_linux.dart`); on Windows, a value of the
+/// user's Run key (`login_item_windows.dart`). Each call answers its state
 /// after it.
 abstract interface class LoginItem {
   /// Its state.
@@ -26,6 +28,17 @@ abstract interface class LoginItem {
 /// Whether the daemon starts at login: [needsApproval] is on, until the
 /// user allows it in the system's settings.
 enum LoginItemState { on, needsApproval, off }
+
+/// A setting the system can't apply. The switch shows the reason and
+/// goes back to what the system has, as does the setting in the file.
+final class LoginItemRefused implements Exception {
+  const new(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => reason;
+}
 
 /// Whether Settings › General offers Start at login: it starts the
 /// packaged daemon on the usual data folder, so an app run from a build
@@ -80,12 +93,13 @@ class _StartAtLoginState extends State<StartAtLogin> {
     final t = NushiTheme.of(context).t;
     final waiting =
         startAtLogin.value && status == LoginItemState.needsApproval;
+    final where = conventions.loginItems;
     return widget.group([
       SettingsRow(
         'Start at login',
         setting: 'startup.startAtLogin',
         description: waiting
-            ? 'Allow Nushi in Login Items to start it.'
+            ? 'Allow Nushi in $where to start it.'
             : 'The daemon starts when you log in, without the app.',
         descriptionColor: waiting ? t.needs : null,
         control: SettingsSwitch(
@@ -95,9 +109,9 @@ class _StartAtLoginState extends State<StartAtLogin> {
       ),
       if (waiting)
         SettingsRow(
-          'Login Items',
+          where,
           control: Button(
-            label: 'Open Login Items…',
+            label: 'Open $where…',
             onPressed: loginItemSync.openSettings,
           ),
         ),

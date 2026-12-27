@@ -1,24 +1,37 @@
+import 'package:nushi/browser/browser_page.dart';
+import 'package:nushi/browser/browser_page_windows.dart';
+import 'package:nushi/daemon/daemon.dart' show dataDir;
 import 'package:nushi/native/shell_windows.dart';
+import 'package:nushi/preview/preview_entry.dart';
 import 'package:nushi/web/diagram_page.dart';
 import 'package:nushi/web/diagram_page_windows.dart';
-import 'package:nushi/web/outside_page.dart';
 import 'package:nushi/web/web_page.dart';
 import 'package:nushi/web/web_page_windows.dart';
+import 'package:nushi/web/web_view_windows.dart';
 import 'package:nushi/web/web_views.dart';
 
-/// Windows's web views (ADR 0125, 0134): a file's preview and a Mermaid
-/// file's diagram show in WebView2s of the runner's
-/// (`web_page_windows.dart`, `diagram_page_windows.dart`); a browser tab
-/// is still a placeholder (`outside_page.dart`) whose button opens the
-/// page in the default browser, and so is a preview without the WebView2
-/// runtime. That browser is the program Windows associates with https,
-/// given the address itself, so a `file:` page is shown by the browser,
-/// never run by the program its type has (as on the Mac and Linux).
-class WindowsWebViews with OutsideTabs implements WebViews {
+/// Windows's web views (ADR 0125, 0134, 0176): a file's preview, a Mermaid
+/// file's diagram and a browser tab show in WebView2s of the runner's
+/// (`web_page_windows.dart`, `diagram_page_windows.dart`,
+/// `browser_page_windows.dart`); without the WebView2 runtime a preview
+/// and a tab are the placeholder (`outside_page.dart`) whose button opens
+/// the page in the default browser. That browser is the program Windows
+/// associates with https, given the address itself, so a `file:` page is
+/// shown by the browser, never run by the program its type has (as on the
+/// Mac and Linux).
+class WindowsWebViews implements WebViews {
   const new();
+
+  /// Pages show in the app, as on the Mac; a link to this computer opens
+  /// in a tab beside the chat.
+  @override
+  bool get embedded => true;
 
   @override
   PageHost page() => WindowsPage();
+
+  @override
+  BrowserHost tab(BrowserTab tab) => WindowsTab(tab);
 
   @override
   DiagramHost diagram() => WindowsDiagram();
@@ -65,4 +78,14 @@ class WindowsWebViews with OutsideTabs implements WebViews {
   @override
   Future<String?> defaultBrowserName() async =>
       associated('https', AssocWhat.name, scheme: true);
+
+  /// None: what leaves a page is WebView2's `IsUserInitiated`, which the
+  /// runner reads itself (a link's click, a mail address's).
+  @override
+  Future<Duration?> sincePress({bool pointerOnly = false}) async => null;
+
+  /// The tabs' profile's, every site's (the previews' is in-private, and
+  /// keeps nothing once they close).
+  @override
+  Future<void> clearData() => WebView2.clearTabs(webViewFolder(dataDir));
 }

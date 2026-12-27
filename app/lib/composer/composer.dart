@@ -90,6 +90,7 @@ class Composer extends StatefulWidget {
     this.folder = false,
     this.commands = true,
     this.room,
+    this.onPaste,
   });
 
   /// The chat; what's written is its draft, which outlives the box.
@@ -108,6 +109,9 @@ class Composer extends StatefulWidget {
   /// On the phone, the height its screen has under its title and over its
   /// keyboard, which the composer shares with the chat ([PhoneRoom]).
   final double? room;
+
+  /// Paste from the phone’s + menu, with the browser’s permission.
+  final Future<void> Function(BuildContext, FocusNode)? onPaste;
 
   /// The narrowest box whose row holds the agent's pickers: the chat's at
   /// the narrowest window with the sidebar shown, not a side chat's or a
@@ -279,15 +283,19 @@ class _ComposerState extends State<Composer> {
       _esc = Timer(escEscWithin, () {});
       return KeyEventResult.ignored; // and goes on: it stops a turn
     }
-    if (codeBoxKey(e, _text, field: _editable) case final r?) {
-      return r;
+    // The browser inserts a newline itself, as part of its undo history.
+    final browser = kIsWeb && touch;
+    if (!browser) {
+      if (codeBoxKey(e, _text, field: _editable) case final r?) {
+        return r;
+      }
+      final enter = enterKey(
+        e,
+        _text,
+        touch ? null : () => unawaited(_send(now: sendNowHeld())),
+      );
+      if (enter == KeyEventResult.handled) return enter;
     }
-    final enter = enterKey(
-      e,
-      _text,
-      touch ? null : () => unawaited(_send(now: sendNowHeld())),
-    );
-    if (enter == KeyEventResult.handled) return enter;
     if (attachKey.accepts(e, HardwareKeyboard.instance)) {
       unawaited(_attach());
       return KeyEventResult.handled;
@@ -308,7 +316,9 @@ class _ComposerState extends State<Composer> {
       unawaited(_recall());
       return KeyEventResult.handled;
     }
-    return KeyEventResult.ignored;
+    return browser
+        ? KeyEventResult.skipRemainingHandlers
+        : KeyEventResult.ignored;
   }
 
   EditableTextState? _editable() =>
@@ -557,13 +567,20 @@ class _ComposerState extends State<Composer> {
             final roomy = !touch && room.maxWidth >= Composer.pickersFrom;
             final choosing = _completions.choices.isNotEmpty && !_locked;
             final cards = _cards > 0;
+            final ways = touch
+                ? PhoneWay.of(chat, written: written)
+                : const <PhoneWay>[];
+            final stopInMenu = ways.contains(PhoneWay.now) && !chat.stopping;
+            final keyboardOpen =
+                touch && MediaQuery.viewInsetsOf(context).bottom > 0;
             final phone = touch
                 ? PhoneRoom.of(
                     context,
                     widget.room ?? MediaQuery.sizeOf(context).height,
                     width: room.maxWidth,
-                    ways: PhoneWay.of(chat, written: written),
+                    ways: ways,
                     options: chat.config.isNotEmpty,
+                    keyboardOpen: keyboardOpen,
                     over:
                         choosing ||
                         chat.queue.isNotEmpty ||
@@ -575,6 +592,7 @@ class _ComposerState extends State<Composer> {
                   )
                 : null;
             final tight = phone?.tight ?? false;
+            final foldOptions = phone?.foldOptions ?? false;
             if (!(phone?.folds ?? false)) _unfolded = false;
             final away = choosing || (phone?.folds ?? false) && !_unfolded;
             final pickers = Pickers(
@@ -598,8 +616,20 @@ class _ComposerState extends State<Composer> {
             final plus = PlusMenu(
               box: _box,
               locked: _locked,
-              options: tight
-                  ? _menus.rows(ConfigPicks.of(chat).shown(chat.config))
+              onPaste: widget.onPaste == null
+                  ? null
+                  : () async {
+                      if (_locked) return;
+                      await widget.onPaste!(context, _focus);
+                    },
+              onStop: stopInMenu
+                  ? () => stopTurn(context, chat, widget.daemon)
+                  : null,
+              options: foldOptions
+                  ? _menus.rows(
+                      context,
+                      ConfigPicks.of(chat).shown(chat.config),
+                    )
                   : const [],
               onAttach: () => unawaited(_attach()),
               onMention: () {
@@ -764,6 +794,7 @@ class _ComposerState extends State<Composer> {
                           needsModel: _needsModel,
                           onSend: _send,
                           tight: tight,
+                          stopInMenu: stopInMenu,
                           folded: phone.folds
                               ? FoldedOver(
                                   plan: pinnedPlan(chat.items) != null,
@@ -816,25 +847,31 @@ class _ComposerState extends State<Composer> {
                 if (!roomy && chat.config.isNotEmpty)
                   FoldedAway(
                     // Behind the + then, which opens these same menus.
-                    folded: tight,
+                    folded: foldOptions,
                     child: Padding(
                       padding: EdgeInsets.only(top: touch ? 0 : 6),
                       child: pickers,
                     ),
                   ),
-                // A chat without messages: where it starts, under the box.
-                // Its room is kept from the first frame for one likely
-                // without (its snapshot not in yet), and eases as it comes
-                // or goes: the box doesn't jump.
-                EaseSize(
-                  alignment: AlignmentDirectional.bottomStart,
-                  child: widget.folder && chat.likelyFresh && !chat.archived
-                      ? Padding(
-                          padding: EdgeInsets.only(top: touch ? 4 : 10),
-                          child: NewChatBar(chat: chat, daemon: widget.daemon),
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
+                // Hide the new chat's row with the keyboard, keeping its
+                // folder watch so dismissing the keyboard needs no reload.
+                if (widget.folder)
+                  Visibility(
+                    visible: !keyboardOpen,
+                    maintainState: true,
+                    child: EaseSize(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: chat.likelyFresh && !chat.archived
+                          ? Padding(
+                              padding: EdgeInsets.only(top: touch ? 4 : 10),
+                              child: NewChatBar(
+                                chat: chat,
+                                daemon: widget.daemon,
+                              ),
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  ),
               ],
             );
             // On a phone what's around the text is of it too: a tap on

@@ -18,6 +18,7 @@ class Conventions {
     required this.machine,
     required this.keyring,
     required this.badge,
+    required this.loginItems,
     this.altGr = false,
   });
 
@@ -39,6 +40,10 @@ class Conventions {
   /// The count on the app's icon.
   final String badge;
 
+  /// The system's settings that list what starts at login, where the user
+  /// allows Nushi's (Start at login's "Allow Nushi in Login Items").
+  final String loginItems;
+
   /// Whether Control and Alt held together are AltGr, which types a
   /// character (a Spanish keyboard's `@` is AltGr+2): Windows reports
   /// AltGr as both, and takes Ctrl+Alt for it too. No shortcut holds the
@@ -55,6 +60,7 @@ class Conventions {
           machine: machine,
           keyring: keyring,
           badge: badge,
+          loginItems: loginItems,
           altGr: altGr,
         );
 }
@@ -67,6 +73,7 @@ const macConventions = Conventions(
   machine: 'Mac',
   keyring: 'keychain',
   badge: 'Dock badge',
+  loginItems: 'Login Items',
 );
 
 /// Linux's.
@@ -77,6 +84,8 @@ const linuxConventions = Conventions(
   machine: 'computer',
   keyring: 'keyring',
   badge: 'App icon badge',
+  // Never asked of: an autostart entry needs no one's allowing.
+  loginItems: 'Startup Applications',
 );
 
 /// Windows's (ADR 0125).
@@ -87,6 +96,7 @@ const windowsConventions = Conventions(
   machine: 'PC',
   keyring: 'Credential Manager',
   badge: 'Taskbar badge',
+  loginItems: 'Startup apps',
   altGr: true,
 );
 
