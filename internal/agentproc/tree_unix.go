@@ -2,10 +2,7 @@
 
 package agentproc
 
-import (
-	"os"
-	"time"
-)
+import "time"
 
 // On Unix an agent stopped by signal ends what it runs on its SIGTERM,
 // and what is left in its process group goes with the group's kill
@@ -18,7 +15,7 @@ func track() {}
 type tree struct{}
 
 // treeOf is nothing on Unix.
-func treeOf(*os.Process) tree { return tree{} }
+func treeOf(*Agent) tree { return tree{} }
 
 // End ends nothing on Unix, and says nothing is left.
 func (tree) End(time.Duration) bool { return true }

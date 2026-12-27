@@ -42,6 +42,7 @@ type Agent struct {
 	canFork  bool          // set by Initialize
 	canSteer bool          // the same
 	bySignal bool          // StopBySignal was called
+	below    tree          // captured at StopBySignal, before the agent can be handed off
 	stopped  atomic.Bool   // Close or Stop was called: its end isn't a death
 }
 
@@ -124,9 +125,8 @@ func (a *Agent) Pid() int {
 // tree of one stopped by signal is ended after, as Stop ends it.
 func (a *Agent) Close() error {
 	a.stopped.Store(true)
-	below := a.tree()
 	err := a.AgentConn.Close()
-	a.endTree(below, treeWait)
+	a.endTree(treeWait)
 	return err
 }
 
@@ -139,7 +139,12 @@ func (a *Agent) Close() error {
 // input stays open meanwhile so that its closing can't be what the agent
 // acts on. Windows has no such signal: there the input closes at once,
 // and its tree is ended after (tree_windows.go).
-func (a *Agent) StopBySignal() { a.bySignal = true }
+func (a *Agent) StopBySignal() {
+	a.bySignal = true
+	if a.cmd != nil {
+		a.below = treeOf(a)
+	}
+}
 
 // StopEnds says whether a clean stop of the agent (Stop, Close) ends p,
 // its own process or one below it, as it is now: one in its process
@@ -168,7 +173,6 @@ func (a *Agent) Stop(grace time.Duration) error {
 	end := time.Now().Add(grace)
 	ctx, cancel := context.WithDeadline(context.Background(), end)
 	defer cancel()
-	below := a.tree()
 	if a.bySignal && a.cmd != nil && a.cmd.Process.Signal(syscall.SIGTERM) == nil {
 		select {
 		case <-a.Done():
@@ -176,7 +180,7 @@ func (a *Agent) Stop(grace time.Duration) error {
 		}
 	}
 	err := a.Shutdown(ctx)
-	a.endTree(below, max(time.Until(end), treeWait))
+	a.endTree(max(time.Until(end), treeWait))
 	if err != nil && ctx.Err() == nil {
 		return err
 	}
@@ -189,22 +193,11 @@ func (a *Agent) Stop(grace time.Duration) error {
 // process was seen to take most of a second to exit.
 const treeWait = 3 * time.Second
 
-// tree is the tree of an agent stopped by signal, found before its stop,
-// while its handle is held (Wait lets go of it as it exits); nothing for
-// another agent.
-func (a *Agent) tree() tree {
-	if !a.bySignal || a.cmd == nil {
-		return tree{}
-	}
-	return treeOf(a.cmd.Process)
-}
-
-// endTree ends what is left of below, waiting up to wait, and says so in
-// the log when it wasn't seen to end by then (a process left, or its exit
-// not yet told of): on Windows a process of it that holds a folder keeps
-// the folder from being removed.
-func (a *Agent) endTree(below tree, wait time.Duration) {
-	if !below.End(wait) {
+// endTree ends the rest of the agent's tree, waiting up to wait. It logs
+// a warning if the tracker cannot confirm the exit. On Windows a process
+// that holds a folder keeps it from being removed.
+func (a *Agent) endTree(wait time.Duration) {
+	if !a.below.End(wait) {
 		a.log.Warn("the agent's tree wasn't seen to end at its stop", "waited", wait.Round(time.Millisecond))
 	}
 }

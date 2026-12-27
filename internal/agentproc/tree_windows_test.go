@@ -36,6 +36,23 @@ func TestTreeEndsWhatACloseLeft(t *testing.T) {
 	outlived(t, left, "close")
 }
 
+// Failed initialization may inspect the exit before closing the agent.
+// The process handle is gone by then, but its tree must still be ended.
+func TestTreeEndsAfterTheAgentWasWaitedFor(t *testing.T) {
+	a, _, left := startLeaving(t)
+	testcheck.NoErr(t, a.cmd.Process.Kill())
+	select {
+	case <-a.Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the agent was never waited for")
+	}
+	if a.below == (tree{}) || a.below.waited != nil {
+		t.Fatal("the running agent's tree was not captured at StopBySignal")
+	}
+	_ = a.Close()
+	outlived(t, left, "close after Wait")
+}
+
 // startLeaving starts a fake opencode stopped by signal, once it has
 // started its child and its orphan, which it returns as handles.
 func startLeaving(t *testing.T) (*Agent, *logBuffer, []windows.Handle) {

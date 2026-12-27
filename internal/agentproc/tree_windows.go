@@ -1,7 +1,7 @@
 package agentproc
 
 import (
-	"os"
+	"time"
 
 	"github.com/afrase/nushi/internal/procgroup"
 )
@@ -20,9 +20,34 @@ import (
 // agent and all it starts are tracked.
 func track() { procgroup.Track() }
 
-// tree is an agent's process and all below it.
-type tree = procgroup.Tree
+// tree keeps the agent's group even if acp-go waits for the agent before
+// Stop or Close. If Wait won the race even with StopBySignal, it records
+// the same creation time in ProcessState, safe to read once Done closes.
+type tree struct {
+	below  procgroup.Tree
+	waited *Agent
+}
 
-// treeOf is the tree of the agent's process p, while Wait hasn't let go of
-// it: its pid names it alone only while its handle is held.
-func treeOf(p *os.Process) tree { return procgroup.TreeOf(p) }
+func treeOf(a *Agent) tree {
+	if !procgroup.Track() {
+		return tree{}
+	}
+	below := procgroup.TreeOf(a.cmd.Process)
+	if below == (procgroup.Tree{}) {
+		return tree{waited: a}
+	}
+	return tree{below: below}
+}
+
+func (tr tree) End(wait time.Duration) bool {
+	if a := tr.waited; a != nil {
+		end := time.Now().Add(wait)
+		select {
+		case <-a.Done():
+			return procgroup.TreeAfterWait(a.cmd.ProcessState).End(time.Until(end))
+		case <-time.After(wait):
+			return false
+		}
+	}
+	return tr.below.End(wait)
+}

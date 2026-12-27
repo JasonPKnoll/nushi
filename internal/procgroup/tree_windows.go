@@ -2,21 +2,26 @@ package procgroup
 
 import (
 	"os"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
 )
 
+// root identifies a direct child even after Wait releases its handle.
+// A later child with the same pid can have its own group in the tracker.
+type root struct {
+	pid     uint32
+	started int64
+}
+
 // Tree is a child of this process and every process below it, as this
-// process's tracker keeps them (tracker_windows.go, ADR 0133): the child's
-// group, one whose parent ended first included. It is found by the
-// child's pid and start while the child's handle is held (TreeOf), so the
-// pid names that child alone, and End can then end what is left after Wait
-// has let go of the child, which Kill, by the child's handle, can't. The
-// zero Tree has nothing in it.
+// process's tracker keeps them (tracker_windows.go, ADR 0133). The zero
+// Tree has nothing in it.
 type Tree struct {
-	t     *tracker
-	group uint64
+	t       *tracker
+	root    root
+	pending *registration
 }
 
 // endPoll is how often End looks again for what is left of a tree.
@@ -27,51 +32,90 @@ const endPoll = 10 * time.Millisecond
 // the system refused its job.
 func Track() bool { return processes() != nil }
 
-// TreeOf is the tree of p, a child of this process started after Track,
-// while Wait hasn't let go of p. It has nothing in it when there is no
-// tracker, when the tracker hasn't been told of p (yet, or at all: p
-// started before it, or the message was lost), when p and all it started
-// have exited, and once Wait has let go of p.
+// TreeOf captures the identity of a child started after Track. It returns
+// the zero Tree once Wait has released the handle. See TreeAfterWait.
 func TreeOf(p *os.Process) Tree {
-	t := processes()
-	if t == nil {
-		return Tree{}
-	}
 	var tree Tree
 	_ = p.WithHandle(func(h uintptr) {
-		started := startOf(windows.Handle(h))
-		t.mu.Lock()
-		defer t.mu.Unlock()
-		if r, ok := t.roots[uint32(p.Pid)]; ok && started != 0 && r.started == started { //nolint:gosec // a Windows pid is 32-bit
-			tree = Tree{t: t, group: r.group}
-		}
+		tree = processes().tree(p.Pid, startOf(windows.Handle(h)), windows.Handle(h))
 	})
 	return tree
 }
 
-// End kills every process left in the tree, and each the tracker is told
-// of after, and waits up to wait for none to be left, which it reports:
-// for each it killed to have exited (the job tells of an exit a moment
-// before the process's handle says so), and for the tracker to have been
-// told of every exit. A process the tracker wasn't told of, or one that
-// broke away from its job (CREATE_BREAKAWAY_FROM_JOB), isn't in the tree.
+// TreeAfterWait identifies a child that exited before TreeOf by the
+// creation time Wait read from the same handle. Never reopen its pid.
+func TreeAfterWait(ps *os.ProcessState) Tree {
+	if ps == nil {
+		return Tree{}
+	}
+	u, ok := ps.SysUsage().(*syscall.Rusage)
+	if !ok || u == nil {
+		return Tree{}
+	}
+	return processes().tree(ps.Pid(), u.CreationTime.Nanoseconds(), 0)
+}
+
+// treeKey is a marker after a child's NEW_PROCESS in the port's FIFO.
+// A quick start followed by a stop can beat the reader to that message.
+const treeKey = 2
+
+// registration pins the child until the reader reaches the marker, even
+// if Wait releases the original handle in the meantime.
+type registration struct {
+	h     windows.Handle
+	root  root
+	ready bool
+	stop  bool // End ran before the marker arrived
+}
+
+func (t *tracker) tree(pid int, started int64, h windows.Handle) Tree {
+	id := root{uint32(pid), started} //nolint:gosec // a Windows pid is 32-bit
+	if t == nil || id.pid == t.self || started == 0 {
+		return Tree{}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	tree := Tree{t: t, root: id}
+	if t.roots[id] != 0 {
+		return tree
+	}
+	r := &registration{root: id}
+	tree.pending = r
+	if windows.PostQueuedCompletionStatus(t.port, 0, treeKey, nil) != nil {
+		return tree // End cannot confirm the group is empty
+	}
+	if h != 0 {
+		self := windows.CurrentProcess()
+		_ = windows.DuplicateHandle(self, h, self, &r.h, windows.SYNCHRONIZE, false, 0)
+	}
+	t.pending = append(t.pending, r)
+	return tree
+}
+
+func (t *tracker) registered() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	r := t.pending[0]
+	t.pending = t.pending[1:]
+	if r.h != 0 {
+		_ = windows.CloseHandle(r.h)
+	}
+	r.ready = true
+	if r.stop {
+		_ = t.endGroup(t.roots[r.root])
+	}
+}
+
+// End kills each process left in the tree and each the tracker is told
+// of later, and waits up to wait for their handles to signal. Processes
+// that broke away or whose creation the job never reported are missed.
 func (tr Tree) End(wait time.Duration) bool {
 	if tr.t == nil {
 		return true
 	}
-	killed := tr.t.endGroup(tr.group)
-	defer func() {
-		for _, h := range killed {
-			_ = windows.CloseHandle(h)
-		}
-	}()
 	end := time.Now().Add(wait)
-	for _, h := range killed {
-		if !exitedBy(h, end) {
-			return false
-		}
-	}
-	for tr.t.groupLeft(tr.group) > 0 {
+	tr.kill()
+	for tr.left() {
 		if !time.Now().Before(end) {
 			return false
 		}
@@ -80,45 +124,23 @@ func (tr Tree) End(wait time.Duration) bool {
 	return true
 }
 
-// endGroup kills each process of group, and marks the group killed so
-// that one told of later is killed as it comes. It returns a handle of its
-// own (SYNCHRONIZE) on each, which the caller closes: the tracker closes
-// its own once the job tells of the exit.
-func (t *tracker) endGroup(group uint64) []windows.Handle {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.size[group] == 0 {
-		return nil
+// Even if the reader falls behind by more than End's wait, kill the
+// group when the marker eventually arrives.
+func (tr Tree) kill() {
+	tr.t.mu.Lock()
+	defer tr.t.mu.Unlock()
+	if tr.pending != nil {
+		tr.pending.stop = true
 	}
-	t.killed[group] = true
-	var killed []windows.Handle
-	self := windows.CurrentProcess()
-	for _, q := range t.procs {
-		if q.group != group {
-			continue
-		}
-		_ = windows.TerminateProcess(q.h, 1) // refused for one already ending
-		var own windows.Handle
-		if windows.DuplicateHandle(self, q.h, self, &own, windows.SYNCHRONIZE, false, 0) == nil {
-			killed = append(killed, own)
-		}
-	}
-	t.sweep()
-	return killed
+	_ = tr.t.endGroup(tr.t.roots[tr.root])
 }
 
-// exitedBy says h's process has exited, waiting for it until end.
-func exitedBy(h windows.Handle, end time.Time) bool {
-	ms := max(time.Until(end).Milliseconds(), 0)
-	ev, err := windows.WaitForSingleObject(h, uint32(min(ms, windows.INFINITE-1)))
-	return err == nil && ev == windows.WAIT_OBJECT_0
-}
-
-// groupLeft is how many processes of group are left, once the job has
-// told of their exits or a sweep has found them exited.
-func (t *tracker) groupLeft(group uint64) int {
+// left includes processes whose EXIT_PROCESS arrived before their handles
+// signalled, whether killed by the caller, End or a late creation.
+func (tr Tree) left() bool {
+	t := tr.t
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.sweep()
-	return t.size[group]
+	return tr.pending != nil && !tr.pending.ready || t.size[t.roots[tr.root]] > 0
 }
