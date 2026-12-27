@@ -44,8 +44,8 @@ vswhere="C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
 vs=$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
   -property installationPath | tr -d '\r')
 [ -n "$vs" ] || fail "no Visual Studio with the C++ tools"
-crt=$(ls -d "$(cygpath -u "$vs")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT 2>/dev/null | sort -V | tail -n 1)
-[ -n "$crt" ] || fail "no C runtime under $vs/VC/Redist/MSVC"
+crt=$(printf '%s\n' "$(cygpath -u "$vs")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT | sort -V | tail -n 1)
+[ -d "$crt" ] || fail "no C runtime under $vs/VC/Redist/MSVC"
 for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
   cp "$crt/$dll" "$package/"
 done
