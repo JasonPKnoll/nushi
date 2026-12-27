@@ -1,4 +1,4 @@
-# 0175. Nushi installs nothing for an agent on Windows
+# 0181. Nushi installs nothing for an agent on Windows
 
 Status: accepted, 2026-12-27. Builds on [0037](0037-agents-you-set-up.md)'s note of 2026-12-07 (no agent has an adapter) and [0124](0124-the-daemon-builds-on-windows.md) (the daemon on Windows).
 
