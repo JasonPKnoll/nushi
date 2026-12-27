@@ -7,7 +7,7 @@ import 'package:nushi/daemon/login_item_sync.dart';
 import 'package:nushi/daemon/login_item_windows.dart';
 import 'package:nushi/daemon/registry_windows.dart';
 import 'package:nushi/native/native.dart';
-import 'package:nushi/settings/settings.dart' show startAtLogin;
+import 'package:nushi/settings/settings.dart' show loginItemSeen, startAtLogin;
 
 // Start at login on Windows (ADR 0180): a value of the user's Run key,
 // against a registry of the test's own (a map), on any machine.
@@ -95,15 +95,88 @@ void main() {
     ]) {
       registry.writeString(runKey, entryName, other);
       expect(await item.status(), LoginItemState.off, reason: other);
-      expect(await item.set(on: true), LoginItemState.off, reason: other);
+      await expectLater(
+        item.set(on: true),
+        throwsA(isA<LoginItemRefused>()),
+        reason: other,
+      );
       expect(await item.set(on: false), LoginItemState.off, reason: other);
       expect(registry.entry, other);
     }
     final binary = (type: 3, data: Uint8List.fromList([1, 2, 3]));
     registry.values[(runKey, entryName)] = binary;
-    expect(await item.set(on: true), LoginItemState.off);
+    await expectLater(item.set(on: true), throwsA(isA<LoginItemRefused>()));
     expect(await item.set(on: false), LoginItemState.off);
     expect(registry.values[(runKey, entryName)], same(binary));
+  });
+
+  test('a renamed app can remove the exact startup entry it wrote', () async {
+    const renamed = r'D:\Tools\Nushi app\nushi-preview.exe';
+    native.loginItem = WindowsLoginItem(app: renamed, registry: registry);
+    addTearDown(loginItemSync.stop);
+    loginItemSync.start();
+    await loginItemSync.look();
+    await loginItemSync.set(on: true);
+    expect(registry.entry, runValue(renamed));
+    expect(loginItemSync.status.value, LoginItemState.on);
+    await loginItemSync.set(on: false);
+    expect(registry.entry, isNull);
+
+    const other = r'D:\Other\nushi-preview.exe';
+    registry.writeString(runKey, entryName, runValue(other));
+    await expectLater(
+      loginItemSync.set(on: true),
+      throwsA(isA<LoginItemRefused>()),
+    );
+    expect(registry.entry, runValue(other));
+    expect(startAtLogin.value, isFalse);
+    expect(loginItemSeen.value, isFalse);
+    await loginItemSync.look();
+    expect(startAtLogin.value, isFalse);
+  });
+
+  test('the whole Run command must fit in 260 UTF-16 units', () async {
+    const base = r'C:\Apps\';
+    const end = r'\nushi.exe';
+    final fits = base + 'a' * (260 - runValue(base + end).length) + end;
+    final long = fits.replaceFirst('a', '😀');
+    final exact = WindowsLoginItem(app: fits, registry: registry);
+    final over = WindowsLoginItem(app: long, registry: registry);
+    expect(await exact.set(on: true), LoginItemState.on);
+    expect(registry.entry, hasLength(260));
+    await expectLater(over.set(on: true), throwsA(isA<LoginItemRefused>()));
+    expect(registry.entry, runValue(fits));
+    registry.writeString(runKey, entryName, runValue(long));
+    expect(await over.status(), LoginItemState.off);
+    expect(await over.set(on: false), LoginItemState.off);
+    expect(registry.entry, isNull);
+  });
+
+  test('a refused file setting goes back to off', () async {
+    const other = 'other.exe';
+    registry.writeString(runKey, entryName, other);
+    native.loginItem = item;
+    addTearDown(loginItemSync.stop);
+    startAtLogin.value = true;
+    loginItemSync.start();
+    await loginItemSync.look();
+    expect(registry.entry, other);
+    expect(startAtLogin.value, isFalse);
+    expect(loginItemSeen.value, isFalse);
+  });
+
+  test('a failed switch keeps the last known state', () async {
+    native.loginItem = item;
+    await loginItemSync.look();
+    await loginItemSync.set(on: true);
+    registry.fails = true;
+    await expectLater(
+      loginItemSync.set(on: false),
+      throwsA(isA<RegistryException>()),
+    );
+    expect(startAtLogin.value, isTrue);
+    expect(loginItemSeen.value, isTrue);
+    expect(registry.entry, runValue(_app));
   });
 
   test("Nushi's entry for another copy that's gone is off, and on writes "
@@ -219,14 +292,22 @@ void main() {
     await expectLater(item.set(on: true), throwsA(isA<RegistryException>()));
   });
 
-  test('isNushis reads the program quoted or bare, -login alone', () {
+  test('reads the program quoted or bare, -login alone', () {
+    bool isNushis(String command) => nushiProgram(command, app: _app) != null;
+
     expect(isNushis(r'"C:\A b\nushi.exe" -login'), isTrue);
     expect(isNushis(r'C:\A\nushi.exe -login'), isTrue);
     expect(isNushis(r'  "C:\A b\Nushi.EXE"   -login  '), isTrue);
     expect(isNushis(r'C:\A b\nushi.exe -login'), isFalse);
     expect(isNushis(r'"C:\A\nushi.exe" -Login'), isFalse);
-    expect(nushiProgram(r'"C:\A b\Nushi.EXE" -login'), r'C:\A b\Nushi.EXE');
-    expect(nushiProgram(r'C:\A\nushi.exe -login'), r'C:\A\nushi.exe');
+    expect(
+      nushiProgram(r'"C:\A b\Nushi.EXE" -login', app: _app),
+      r'C:\A b\Nushi.EXE',
+    );
+    expect(
+      nushiProgram(r'C:\A\nushi.exe -login', app: _app),
+      r'C:\A\nushi.exe',
+    );
     expect(isNushis(r'"C:\A\nushid.exe" -login'), isFalse);
     expect(isNushis(r'"C:\A\nushi.exe"-login'), isFalse);
   });

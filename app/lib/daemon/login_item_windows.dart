@@ -10,7 +10,7 @@ import 'package:nushi/native/shell_windows.dart';
 /// you log in: [runValue], the app's own `nushi.exe` with `-login`, which
 /// starts the `nushid.exe` beside it and shows no window
 /// (`windows/runner/login_start.cpp`). It's there while on, and deleted to
-/// turn it off. Only Nushi's value ([isNushis]) is written over or
+/// turn it off. Only Nushi's value ([nushiProgram]) is written over or
 /// deleted: another of that name is left alone and is off. Nushi's naming
 /// another copy's `nushi.exe` is on while that file is there, as Windows
 /// still starts it (turning it on writes this one's), and off once it's
@@ -42,10 +42,22 @@ class WindowsLoginItem implements LoginItem {
   @override
   Future<LoginItemState?> set({required bool on}) async {
     final command = _command();
-    final nushis = command == null || isNushis(command);
-    if (on && nushis) {
-      registry.writeString(runKey, entryName, runValue(app));
-    } else if (!on && command != null && nushis) {
+    final ours = command == null || nushiProgram(command, app: app) != null;
+    if (on) {
+      if (!ours) {
+        throw const LoginItemRefused(
+          'Another startup command already uses the name “Nushi daemon”.',
+        );
+      }
+      final value = runValue(app);
+      if (value.length > _runLimit) {
+        throw const LoginItemRefused(
+          'The path to Nushi is too long for Windows to start it at login. '
+          'Move Nushi to a shorter path.',
+        );
+      }
+      registry.writeString(runKey, entryName, value);
+    } else if (command != null && ours) {
       registry.delete(runKey, entryName);
     }
     return _state();
@@ -68,10 +80,11 @@ class WindowsLoginItem implements LoginItem {
   }
 
   LoginItemState _state() {
-    final program = switch (_command()) {
-      final command? => nushiProgram(command),
-      null => null,
-    };
+    final command = _command();
+    if (command == null || command.length > _runLimit) {
+      return LoginItemState.off;
+    }
+    final program = nushiProgram(command, app: app);
     // Windows's paths are the same in any case. Another copy's program
     // still there is what Windows starts at login.
     final starts =
@@ -116,20 +129,21 @@ const approvedKey =
 /// The entry's name, as Linux's autostart entry is called.
 const entryName = 'Nushi daemon';
 
+/// The Run key takes at most 260 UTF-16 code units for the whole command.
+const _runLimit = 260;
+
 /// The command line that starts [app] at login: its path quoted whole,
 /// as a program's with a space must be, and `-login`, its one argument.
 String runValue(String app) => '"$app" -login';
 
-/// Whether [command], a Run key's entry, is Nushi's (see [nushiProgram]).
-bool isNushis(String command) => nushiProgram(command) != null;
-
-/// The program of [command], a Run key's entry, when it's Nushi's: a
-/// `nushi.exe` in any case, quoted or not, with `-login` alone, written so
-/// exactly, as the runner reads it; null for another.
-String? nushiProgram(String command) {
+/// The program of Nushi's Run entry. Recognize this [app] even if the
+/// user renamed it, or another copy named `nushi.exe`. Both need exactly
+/// the argument `-login`, as the runner reads it.
+String? nushiProgram(String command, {required String app}) {
   final match = _nushis.firstMatch(command);
   final program = match?.group(1) ?? match?.group(2);
   if (program == null) return null;
+  if (program.toLowerCase() == app.toLowerCase()) return program;
   final name = program.split(RegExp(r'[\\/]')).last.toLowerCase();
   return name == 'nushi.exe' ? program : null;
 }

@@ -29,6 +29,17 @@ abstract interface class LoginItem {
 /// user allows it in the system's settings.
 enum LoginItemState { on, needsApproval, off }
 
+/// A setting the system can't apply. The switch shows the reason and
+/// goes back to what the system has, as does the setting in the file.
+final class LoginItemRefused implements Exception {
+  const new(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => reason;
+}
+
 /// Whether Settings › General offers Start at login: it starts the
 /// packaged daemon on the usual data folder, so an app run from a build
 /// or on a folder of its own (`NUSHI_DATA`) has none.

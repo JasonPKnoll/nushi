@@ -332,7 +332,8 @@ Start at login adds an entry to your Run key, which Windows runs as you each tim
 
 - **Writes:** Start at login sets `Nushi daemon` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` to `"<folder>\nushi.exe" -login`, the app's own path quoted whole, and deletes it when turned off.
   - The app writes or deletes it at startup and when `startup.startAtLogin` changes. As on Mac and Linux, a deletion by hand since the last check updates the setting.
-  - It only writes over or deletes a value of that name whose program is a `nushi.exe` with `-login` alone. Any other value there is left as it is.
+  - It only replaces or deletes a command with `-login` alone that names this executable (even if renamed) or another `nushi.exe`. It leaves other values alone.
+  - The entire quoted command must fit [Windows’ 260-character limit](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys). The switch reports a path that’s too long or a name already in use.
   - An entry naming another copy's `nushi.exe` that's still there counts as on, and keeps starting that copy at login until you turn the switch off, or off and on in the copy you want.
 - **Reads:** It reads the same name under `Explorer\StartupApproved\Run`, where Startup apps keeps an entry turned off, and never writes there.
 - **Runs:** At login, `nushi.exe -login` starts only the `nushid.exe` in its own folder, never from `PATH`. See [How the Windows app starts and stops the daemon](#how-the-windows-app-starts-and-stops-the-daemon).
