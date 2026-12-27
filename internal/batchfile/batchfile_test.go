@@ -202,11 +202,30 @@ func TestOtherBatchFileRunsOnlyWithPlainArguments(t *testing.T) {
 	}
 }
 
+// A batch file in a folder cmd.exe would read (Program Files (x86)'s
+// parentheses too) is refused, and the error names its path, not an
+// argument.
 func TestBatchFileInAFolderCmdReads(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "R&D")
-	testcheck.Write(t, filepath.Join(dir, "tool.cmd"), "@echo %*\n")
-	if _, _, _, err := Command(filepath.Join(dir, "tool.cmd"), nil, nil); err == nil {
-		t.Fatal("a batch file whose path has & ran")
+	for _, folder := range []string{"R&D", "Tools (x86)", "50%"} {
+		path := filepath.Join(t.TempDir(), folder, "tool.cmd")
+		testcheck.Write(t, path, "@echo %*\n")
+		_, _, _, err := Command(path, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "move it") || strings.Contains(err.Error(), "argument") {
+			t.Errorf("Command in %q: %v, want an error naming its path", folder, err)
+		}
+	}
+}
+
+// A batch file whose own name cmd.exe would read is refused in a plain
+// folder too, and the error says to rename it: moving it wouldn't help.
+func TestBatchFileNamedSoCmdReadsIt(t *testing.T) {
+	for _, name := range []string{"setup(2).cmd", "a&b.bat"} {
+		path := filepath.Join(t.TempDir(), name)
+		testcheck.Write(t, path, "@echo %*\n")
+		_, _, _, err := Command(path, nil, nil)
+		if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "rename it") {
+			t.Errorf("Command(%q): %v, want an error saying to rename it", name, err)
+		}
 	}
 }
 

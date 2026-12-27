@@ -41,7 +41,7 @@ class ConfigMenus {
 
   /// A row for each pill of [options], with what the pill says, that opens
   /// its menu.
-  List<MenuEntry> rows(List<ConfigOption> options) {
+  List<MenuEntry> rows(BuildContext context, List<ConfigOption> options) {
     final (:mode, :model, :effort, :rest) = pills(options);
     MenuEntry row(MenuController menu, String name, List<ConfigOption> of) =>
         MenuEntry(
@@ -53,9 +53,15 @@ class ConfigMenus {
           pill: of.any((o) => o.waits) ? waitingPill : '',
           pillTone: NoteTone.accent,
           running: '',
-          // Once the menu this row is in has closed.
-          onPick: () =>
-              WidgetsBinding.instance.addPostFrameCallback((_) => menu.open()),
+          // Open after + closes. A scrolled menu can settle without
+          // scheduling another frame.
+          onPick: () {
+            WidgetsBinding.instance
+              ..addPostFrameCallback((_) {
+                if (context.mounted) menu.open();
+              })
+              ..ensureVisualUpdate();
+          },
         );
     return [
       if (mode != null) row(this.mode, mode.name, [mode]),

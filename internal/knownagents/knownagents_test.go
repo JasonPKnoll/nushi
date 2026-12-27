@@ -297,7 +297,7 @@ func TestClaudeAndCodexNeedOnlyTheirCLIs(t *testing.T) {
 	svc := agents.New(found, func(context.Context, string, []string, string, ...string) ([]byte, error) { return nil, nil }, shellenv.Off(os.Environ()))
 	for _, name := range []string{"claude", "codex"} {
 		if r, err := svc.Run(name); err != nil || r.CLI != filepath.Join(bin, name) {
-			t.Errorf("%s: %+v, %v", name, r, err)
+			t.Errorf("%s: CLI %q, %v", name, r.CLI, err) // not r: its Env is this machine's, keys and all
 		}
 	}
 }

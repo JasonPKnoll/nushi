@@ -385,5 +385,5 @@ Start at login adds an entry to your Run key, which Windows runs as you each tim
 
 ### Not on Windows yet
 
-- **Limits:** Notifications have no effect yet. For pages, see [Web views](web-views.md#pages-on-windows-the-folder-served-as-a-site).
+- **Limits:** Notifications have no effect yet. For what pages still do differently from the Mac, see [Web views](web-views.md#pages-on-windows-no-cookies).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md).
