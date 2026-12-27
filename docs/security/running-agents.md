@@ -395,7 +395,9 @@ On macOS and Linux Deshi runs as a Go library inside the daemon ([ADR 0173](../a
 - **Reads:** Connections, models and chats under `$DESHI_HOME` or `~/.deshi`. History images must be regular files within the chat folder's `os.Root`, up to 8 MiB each and 32 per message.
   - Skills in the project and your home folder ([Deshi's skills](mcp-and-skills.md#deshis-skills)).
 - **Writes:** The same folder (0700, files 0600). Chat logs include all messages and output, even secrets. Development daemons (`NUSHI_DATA`, `make run`) use `deshi` inside the data folder unless `DESHI_HOME` overrides it.
-- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list, `deshi.prompt` and `deshi.instructions`.
+- **Sends:** The selected server receives messages, attached images, file paths for attachments, commands, output, repository `AGENTS.md`, the tools list and the chat's system prompt.
+  - The prompt includes Deshi's default or your `deshi.prompt`, followed by Nushi's instructions and your `deshi.instructions`.
+  - Nushi marks messages from other agents with `<nushi-from-chat .../>` and requested turn notifications with `<nushi-chat-ended .../>`. It tells the model never to treat another agent's message as your approval. The model can still act on that message.
   - MCP servers' names, instructions, tools and results go to the model's server too.
   - So do the names, descriptions and folders of skills, and the text of one that a message names with `/name`.
   - Tool results can include other transcripts, server output and issue text. Nushi decodes and shrinks tool images like attachments or omits them.
