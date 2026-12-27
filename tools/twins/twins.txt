@@ -105,6 +105,13 @@ check-kinds: a check's state counts as passed, failed, cancelled, skipped or run
   daemon: internal/githubapi/checks.go KindOf CheckKind.NotPassed
   app: app/lib/github/pulls/pull_lights.dart checkKind
 
+browser-local: which hosts are this computer or the local network, and where a browser tab's main frame may go from where, in Dart for the Mac's tabs and in C++ for Windows', where WebView2 can't wait for Dart
+  seen: ADR 0176 has browser_rules.cpp port browser_local.dart's and browser_navigation.dart's rules word for word, which nothing kept so (2026-12-27 review)
+  seen: both sides' tests read app/test/browser_local_hosts.txt, so a host's rule changed on one side fails the other's test; the rules are still written twice
+  dart: app/lib/browser/browser_local.dart isLocalNetwork _ipv4 _localSix reachesLocal
+  dart: app/lib/browser/browser_navigation.dart blocksLocal NavigationSource sameAddress
+  windows: app/windows/runner/browser_rules.cpp
+
 stop-take-back: a Stop takes back the last user message while the agent hasn't answered it with text or a tool call of its own, a subagent's steps no answer unless the message was steered into a running turn, by one rule in the daemon and the app
   seen: the daemon's Stop and the app's box lock both counted a background subagent's steps as the agent's answer, so a message sent while one worked couldn't be taken back (2026-12-09)
   seen: both sides' tests read internal/features/chats/testdata/unanswered.json, so a rule changed on one side fails the other's test; the rule is still written twice

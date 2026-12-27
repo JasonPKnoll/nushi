@@ -16,20 +16,19 @@
 #include <string>
 #include <vector>
 
+#include "browser_tab.h"
 #include "web_files.h"
 #include "web_presses.h"
 
 // The app's web views on Windows (ADR 0134): WebView2 controllers, each a
 // child window of the Flutter view placed over the widget that shows it
-// (`web_views_windows.dart` sends where), driven over the `nushi/webview`
-// channel. Each shows one page and stays on it: a navigation of its main
-// frame anywhere else is cancelled, and one the user started (a click on a
-// link, a new window: one for each press, web_presses.h) is sent back to
-// the app, which opens it in the default browser. They're in-private
-// (nothing a page stores is kept, and no site's cookie reaches it from
-// another), a preview's documents have opaque origins (web_files.h), they
-// get no web messages or host objects (nothing from a page reaches the
-// app), download nothing and are refused every permission.
+// (`web_view_windows.dart` sends where), driven over the `nushi/webview`
+// channel. A preview stays on one page. The app sends links the user
+// clicks to the default browser, one per press (web_presses.h). Previews
+// use an in-private profile and give documents opaque origins (web_files.h).
+// Browser tabs (browser_tab.h) use a separate persistent profile and follow
+// their own navigation rules. Neither kind accepts downloads, grants
+// permissions or exposes host objects or web messages.
 class WebViews {
  public:
   // Answers `nushi/webview` on |messenger|; the views are |parent|'s
@@ -59,12 +58,13 @@ class WebViews {
     RECT bounds{};
     bool preview = false;
     bool closed = false;
+    std::shared_ptr<BrowserTab> tab;  // a browser tab's, once made
   };
 
   void Handle(const flutter::MethodCall<flutter::EncodableValue>& call,
               Result result);
   void Make(int64_t id, const std::wstring& folder, int64_t background,
-            Result result);
+            bool tab, Result result);
   void WithEnvironment(const std::wstring& folder, Ready ready);
   bool Watch(int64_t id, ICoreWebView2_22* web);
   bool Serve(View& view, std::unique_ptr<ServedFolder> folder);

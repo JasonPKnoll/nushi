@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nushi/browser/browser_local.dart';
@@ -19,59 +20,20 @@ void main() {
   setUpAll(loadFonts);
 
   test('local hosts: loopback, the private ranges, link-local, .local', () {
-    for (final h in [
-      'localhost',
-      'LOCALHOST',
-      'localhost.',
-      'app.localhost',
-      'printer.local',
-      'Printer.Local.',
-      '127.0.0.1',
-      '127.9.8.7',
-      '0.0.0.0',
-      '10.0.0.1',
-      '10.255.255.255',
-      '172.16.0.1',
-      '172.31.255.1',
-      '192.168.7.5',
-      '169.254.169.254', // a cloud's metadata server
-      '100.64.0.1', // carrier-grade NAT, a VPN mesh's (Tailscale's)
-      '100.127.255.254',
-      '::1',
-      '[::1]',
-      '::',
-      '::ffff:127.0.0.1',
-      '::ffff:7f00:1',
-      'fc00::1',
-      'fd12:3456::1',
-      'fe80::1',
-      'febf::1',
-    ]) {
-      expect(isLocalNetwork(h), isTrue, reason: h);
+    // The list the Windows runner's copy of the rule is tested against too.
+    final lines = File('test/browser_local_hosts.txt').readAsLinesSync();
+    var hosts = 0;
+    for (final line in lines) {
+      if (line.isEmpty || line.startsWith('#')) continue;
+      final (kind, host) = switch (line.indexOf(' ')) {
+        -1 => (line, ''),
+        final at => (line.substring(0, at), line.substring(at + 1)),
+      };
+      expect(kind, anyOf('local', 'not'), reason: line);
+      expect(isLocalNetwork(host), kind == 'local', reason: host);
+      hosts++;
     }
-    for (final h in [
-      '',
-      'example.com',
-      'localhost.example.com',
-      'local',
-      'notlocal',
-      'example.local.com',
-      '8.8.8.8',
-      '172.15.0.1',
-      '172.32.0.1',
-      '192.169.0.1',
-      '169.255.0.1',
-      '100.63.255.255',
-      '100.128.0.1',
-      '11.0.0.1',
-      '127.0.0', // not an address
-      '2001:db8::1',
-      'fec0::1',
-      'fc::1', // its first group is 00fc
-      '::2',
-    ]) {
-      expect(isLocalNetwork(h), isFalse, reason: h);
-    }
+    expect(hosts, greaterThan(40));
   });
 
   /// What WebKit does with [localNetworkRules]' list for a load of [url] on

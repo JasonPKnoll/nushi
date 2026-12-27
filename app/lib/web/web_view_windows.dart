@@ -18,11 +18,15 @@ const _channel = MethodChannel('nushi/webview');
 /// placed where its [view] is laid out, shown while that is (not on an
 /// offstage route or a hidden tab), hidden when it goes. It shows one page
 /// ([load]); a navigation elsewhere is cancelled, and one the user started
-/// comes to [onLeave].
+/// comes to [onLeave]. One made for a browser tab (`tab`) goes where its
+/// rules let it instead (`windows/runner/browser_tab.cpp`), and tells
+/// [onTab] of it.
 final class WebView2 {
   /// Asks the runner for a web view whose data is under [folder], filled
-  /// with [background] until its page draws.
-  new({required String folder, required Color background}) : id = _next++ {
+  /// with [background] until its page draws; a browser tab's, in the tabs'
+  /// own profile, when [tab].
+  new({required String folder, required Color background, bool tab = false})
+    : id = _next++ {
     _views[id] = this;
     _listen();
     ready = _channel
@@ -30,6 +34,7 @@ final class WebView2 {
           'id': id,
           'folder': folder,
           'background': background.toARGB32(),
+          if (tab) 'tab': true,
         })
         .then((_) => true, onError: (Object _) => false);
   }
@@ -52,6 +57,10 @@ final class WebView2 {
   /// A main-frame navigation ended, at its address, loaded or not.
   void Function(String url, {required bool ok})? onFinished;
 
+  /// What a browser tab's web view told of its page: its `method` (a load
+  /// started or committed, a move, a failure, a refusal) and what it says.
+  void Function(String method, Map<String, Object?> args)? onTab;
+
   bool _closed = false;
   Rect? _placed; // in the view's physical pixels, while shown
 
@@ -73,6 +82,16 @@ final class WebView2 {
   Future<void> load(String url) => _call('load', {'url': url});
 
   Future<void> reload() => _call('reload');
+
+  /// Asks a browser tab's web view [method] (`browser_tab_calls.cpp`), its
+  /// answer; null when it was never made or is closed.
+  Future<T?> call<T>(String method, [Map<String, Object?>? args]) =>
+      _invoke<T>(method, args);
+
+  /// Removes every site's data from the browser tabs' profile under
+  /// [folder] (the runner makes a web view of its own for it).
+  static Future<void> clearTabs(String folder) =>
+      _channel.invokeMethod<void>('clearData', {'folder': folder});
 
   /// Runs [js] in the page; its result, decoded from JSON (a promise's is
   /// `{}`: WebView2 doesn't wait for one).
@@ -131,6 +150,8 @@ final class WebView2 {
           view.onLeave?.call(url);
         case 'finished':
           view.onFinished?.call(url, ok: args['ok'] == true);
+        default:
+          view.onTab?.call(call.method, args);
       }
     });
   }
