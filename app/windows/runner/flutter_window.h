@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "alerts.h"
 #include "web_views.h"
 #include "win32_window.h"
 
@@ -32,6 +33,9 @@ class FlutterWindow : public Win32Window {
 
   // The app's web views (ADR 0134), over the Flutter view.
   std::unique_ptr<WebViews> web_views_;
+
+  // The app's notifications (ADR 0178).
+  std::unique_ptr<Alerts> alerts_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

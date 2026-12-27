@@ -2,6 +2,14 @@
 
 [Security notes](../security.md)
 
+### Chat notifications on the Mac
+
+- **Sends:** Notification Center receives the chat id, notification id, title and body, which can include the chat title and a failure.
+  - With `NUSHI_DATA` set, Nushi adds the SHA-256 hash of that setting to distinguish notifications from different data folders.
+- **Reads:** After the first chat list, Nushi checks its delivered notification ids for this data folder. It clears notifications for open and deleted chats and prompts that no longer need answers.
+- **Limits:** Reading notification history never opens a chat, answers a prompt or clears a device pairing alert.
+- **See:** `app/macos/Runner/Alerts.swift`, `app/lib/alerts/alerts.dart`.
+
 ### Messaging other chats (`chat_send`, `chat_new`)
 
 This beta feature defaults to on. A message runs as instructions under the receiving agent's permissions. A sandboxed chat can send instructions to a chat in Bypass permissions, which can execute them without asking.

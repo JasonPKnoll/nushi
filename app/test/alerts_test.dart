@@ -17,6 +17,7 @@ import 'harness.dart';
 /// The Swift side, faked: what it was asked, and its answer to "status".
 class _Swift {
   final calls = <MethodCall>[];
+  final delivered = <String>[];
   String status = 'notDetermined';
 
   List<Object?> posted() => [
@@ -35,6 +36,7 @@ _Swift _fake() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(alertsChannel, (c) async {
         swift.calls.add(c);
+        if (c.method == 'delivered') return swift.delivered;
         return c.method == 'status' ? swift.status : null;
       });
   addTearDown(
@@ -456,7 +458,7 @@ void main() {
   testWidgets("a click that launches Nushi opens its chat once it's listed", (
     tester,
   ) async {
-    _fake();
+    final swift = _fake()..delivered.addAll(['a/ended', 'b/ended']);
     final d = Daemon(
       transport: FakeDaemon([
         chat('a', 'claude', 'Fix the login'),
@@ -465,6 +467,7 @@ void main() {
     );
     final alerts = ChatAlerts(d);
     expect(d.chatsListed, isFalse);
+    expect(swift.calls.where((c) => c.method == 'delivered'), isEmpty);
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           alertsChannel.name,
@@ -474,6 +477,7 @@ void main() {
     await frames(tester, 5);
     expect(d.chatsListed, isTrue);
     expect(d.selectedId, 'b');
+    expect(swift.calls.singleWhere((c) => c.method == 'clear').arguments, 'b');
     alerts.dispose();
     d.dispose();
   });

@@ -36,8 +36,12 @@ const (
 )
 
 // The Windows app's icon (ADR 0125), which its runner's Runner.rc embeds:
-// the same art at a Windows icon's sizes, each the detail drawn for it.
-const windowsIcon = "app/windows/runner/resources/app_icon.ico"
+// the same art at a Windows icon's sizes, each the detail drawn for it;
+// and the full art at 256 as a PNG, which its toasts show (ADR 0178).
+const (
+	windowsIcon = "app/windows/runner/resources/app_icon.ico"
+	windowsPNG  = "app/windows/runner/resources/app_icon.png"
+)
 
 var icoSizes = []int{16, 24, 32, 48, 64, 128, 256}
 
@@ -113,6 +117,9 @@ func main() {
 			png(src, px, filepath.Join(set, fmt.Sprintf("app_icon_%d.png", px)))
 			if px <= 512 {
 				png(src, px, filepath.Join(hicolor, fmt.Sprintf("%dx%d", px, px), "apps", linuxIcon+".png"))
+			}
+			if px == 256 && i == 0 {
+				png(src, px, windowsPNG)
 			}
 		}
 	}

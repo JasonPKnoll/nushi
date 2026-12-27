@@ -148,7 +148,7 @@ Add new UI terms here first. Use the same names in code and docs. The last colum
 | **Toast** | A temporary message above the main content. The update toast stays in the lower right. | `showToast`, `ToastHost`, `UpdateToast` | 0061, 0128 |
 | **Bar** | A strip for a connection, startup or daemon update notice. | `NoticeBar`, `DaemonUpdateBar`, `ConnectionBar`, `BarSlide` | |
 | **Jump chip** | The ↓ button that returns to the latest message. "Needs you ↓" indicates a request below the current position. | `JumpChip` | |
-| **Notifications** | Mac alerts for requests, completed turns and failures. The Dock badge counts chats that need you. | `alerts.dart` | |
+| **Notifications** | System alerts for requests, completed turns and failures, from the Mac, the Linux desktop or Windows (its toasts, not the app's own **Toast**). The Dock badge, the app icon's on Linux and the taskbar's on Windows, counts chats that need you. | `alerts.dart` | 0178 |
 
 ## Review and GitHub
 

@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import FlutterMacOS
 import UserNotifications
 
@@ -8,6 +9,12 @@ import UserNotifications
 final class Alerts: NSObject, UNUserNotificationCenterDelegate {
   static let shared = Alerts()
   var channel: FlutterMethodChannel?
+
+  // Two runs of the same bundle can use different data folders. Never
+  // mistake a different folder's chats for deleted ones at startup.
+  private let profile = ProcessInfo.processInfo.environment["NUSHI_DATA"].map {
+    Data(SHA256.hash(data: Data($0.utf8)))
+  }
 
   override init() {
     super.init()
@@ -38,6 +45,7 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
       content.title = args["title"] as? String ?? "Nushi"
       content.body = args["body"] as? String ?? ""
       content.userInfo = ["chat": chat]
+      if let profile { content.userInfo["profile"] = profile }
       content.threadIdentifier = chat
       if args["sound"] as? Bool == true { content.sound = .default }
       center.requestAuthorization(options: [.alert, .sound]) { granted, error in
@@ -49,6 +57,13 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
             result(error.map { FlutterError(code: "failed", message: $0.localizedDescription, details: nil) } ?? "posted")
           }
         }
+      }
+    case "delivered":
+      center.getDeliveredNotifications { [profile] delivered in
+        let ids = delivered.filter {
+          $0.request.content.userInfo["profile"] as? Data == profile
+        }.map { $0.request.identifier }
+        DispatchQueue.main.async { result(ids) }
       }
     case "clear":
       let chat = call.arguments as? String ?? ""

@@ -383,8 +383,43 @@ Start at login adds an entry to your Run key, which Windows runs as you each tim
 - **Limits:** Menus keep only possible font family names.
 - **See:** [ADR 0114](../adr/0114-app-and-code-fonts.md), [ADR 0125](../adr/0125-the-app-runs-on-windows.md).
 
+### The Windows app's AppUserModelID
+
+- **Writes:** At every start, the runner sets `DisplayName` and `IconUri` under `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`. `IconUri` names `app_icon.png` beside `nushi.exe`.
+  - With `NUSHI_DATA` set, the id is `com.nushihq.Nushi.data` and 16 hex digits of the folder's FNV-1a hash.
+- **Limits:** The id is set on the process before its window exists.
+- **Not covered:** Any program of yours can change these values, so toasts could show another name or icon. They stay after Nushi is removed unless its uninstaller deletes them.
+  - Any program of yours can also show toasts under this id, with Nushi's name and icon and with content Nushi's own never carry: images, buttons, or a link to open. Windows ties the id to no signature, as the Mac ties notifications to the signed app.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/app_identity.cpp`.
+
+### Notifications on Windows
+
+- **Reads:** After the first chat list, the runner reads toast tags and groups for Nushi's AppUserModelID. Only tags go to the app.
+- **Sends:** The runner hands each toast to Windows in-process through `Windows.UI.Notifications`. As on the Mac, the title names the agent and event. The body holds the chat's title and any failure.
+- **Limits:** The app writes the toast's XML and escapes every text, so agent text can't add images, buttons, sounds or another launch.
+  - It leaves out control characters, caps the title at 200 characters and the body at 600.
+  - A retained chat tag can clear an old notification. It cannot open a chat or answer a prompt.
+  - Open Notifications… starts Explorer with `ms-settings:notifications`.
+- **Not covered:** Windows keeps toasts in the notification centre, and may show them on the lock screen if your settings allow it.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/alerts.cpp`, `app/lib/alerts/toast_xml.dart`.
+
+### Clicks on Windows toasts
+
+- **Writes:** At every start, the runner sets `CustomActivator` under the app's [AppUserModelID](#the-windows-apps-appusermodelid) key. For the installed id, it also sets this key's default to the quoted path of `nushi.exe`.
+
+  ```
+  HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}\LocalServer32
+  ```
+
+- **Runs:** On a click while Nushi isn't running, Windows starts that `nushi.exe` through COM. A `NUSHI_DATA` run registers no `LocalServer32`, so nothing starts.
+  - COM adds `-Embedding` to the command line, which the app ignores. The working folder is the one COM chooses, not `nushi.exe`'s, and the daemon the app starts inherits it.
+- **Limits:** The class only takes a toast's `launch`, a chat's id. It opens that chat or Settings › Remote access and brings the window up. Arguments over 256 characters are dropped.
+  - Nushi registers the class only while it runs.
+- **Not covered:** Any program of yours can send the class a click, or point `LocalServer32` at another program for Windows to start on a click.
+- **See:** [ADR 0178](../adr/0178-notifications-on-windows-are-toasts.md), `app/windows/runner/toast_clicks.cpp`, `app/windows/runner/app_identity.cpp`.
+
 ### Not on Windows yet
 
-- **Limits:** Notifications have no effect yet. For what pages still do differently from the Mac, see [Web views](web-views.md#pages-on-windows-no-cookies).
+- **Limits:** For differences between Mac and Windows previews, see [Web views](web-views.md#pages-on-windows-no-cookies).
   - Browser tabs show in the app but have no Find in a page, and a site's page in one can still open a WebSocket to the local network, among the block's gaps ([Web views](web-views.md#browser-tabs-on-windows-the-local-network-block)).
 - **See:** [ADR 0125](../adr/0125-the-app-runs-on-windows.md), [ADR 0134](../adr/0134-the-apps-capabilities-on-windows.md), [ADR 0176](../adr/0176-browser-tabs-in-webview2.md).

@@ -107,6 +107,10 @@ class LinuxAlertCenter implements AlertCenter {
     }
   }
 
+  // The service has no method to list notifications from an earlier run.
+  @override
+  Future<List<String>> delivered() async => const [];
+
   @override
   Future<void> withdraw(List<String> ids) async {
     final bus = await _reached;
