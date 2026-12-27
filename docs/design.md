@@ -287,7 +287,7 @@ On the phone `SpeakerLine` names the agent once a turn, above its first entry af
 - The text and its buttons come first in that share. The text grows to about a third of the height, six lines at most, then scrolls. It has one line at the least. Limit its height, never the field's `maxLines`, which would end a word being composed.
 - What's over the text scrolls in the rest (`ScrollsOver`), its end by the box: queued messages over the box, the draft's cards in it. With little room both are in one strip over the box.
 - Where not even a row of that fits over the box with a line of the chat and "Waiting for you" (a phone on its side, its keyboard up, in the largest text), it's behind a button by the + with how many there are (`FoldedOver`), which opens and closes it.
-- The agent's options are under the box. When the keyboard is open or space is tight, move them to +. Each opens the same menu there. Send still opens the models when none is picked.
+- The agent's options are under the box. When the keyboard is open or space is tight, move them to +. Each opens the same menu there. Long menus scroll above the keyboard. Send still opens the models when none is picked.
 - With little room large text on **Stop and send** and **Queue** is as large as fits one line. Never cut a label.
 - Queued messages are rows as wide as the box with **Send now** in words where it fits. Past two and a half rows they scroll.
 - A card on the draft always shows its ×, as a phone has no pointer (`Removable`). The × has `TouchTargets.size` of the card to itself, at its end. The rest of the card opens what it holds, to its edge. A narrow picture is as wide as a finger's target.

@@ -323,6 +323,37 @@ void main() {
       await _close(tester, phone);
     });
 
+    testWidgets('a long + menu scrolls above the landscape keyboard', (
+      tester,
+    ) async {
+      final side = _screens['its side over the keyboard']!;
+      final (phone, fake) = await _open(tester, side);
+      await write(tester, _draft);
+      await _keyboard(tester, phone, side.keys);
+      await tester.tap(find.byType(PlusButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Paste').hitTestable(), findsOne);
+      final model = find.textContaining(
+        'Model   Fern Large',
+        findRichText: true,
+      );
+      await tester.ensureVisible(model);
+      await tester.pumpAndSettle();
+      final bottom = side.size.height - side.keys;
+      expect(tester.getRect(model).bottom, lessThanOrEqualTo(bottom));
+      await tester.tap(model.hitTestable());
+      await tester.pumpAndSettle();
+      final pick = find.text('Fern Small');
+      expect(tester.getRect(pick).bottom, lessThanOrEqualTo(bottom));
+      await tester.tap(pick.hitTestable());
+      await settled(tester);
+      expect(
+        fake.calls.whereType<SetConfigOptionRequest>().last.value,
+        'fern-small',
+      );
+      await _close(tester, phone);
+    });
+
     testWidgets('are under the box with room, and in the +’s menu without, '
         'where they open and pick the same', (tester) async {
       final (phone, fake) = await _open(tester, on);

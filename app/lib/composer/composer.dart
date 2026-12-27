@@ -90,7 +90,6 @@ class Composer extends StatefulWidget {
     this.folder = false,
     this.commands = true,
     this.room,
-    this.keyboardOpen = false,
     this.onPaste,
   });
 
@@ -110,9 +109,6 @@ class Composer extends StatefulWidget {
   /// On the phone, the height its screen has under its title and over its
   /// keyboard, which the composer shares with the chat ([PhoneRoom]).
   final double? room;
-
-  /// Read above the phone's Scaffold, which removes the keyboard inset.
-  final bool keyboardOpen;
 
   /// Paste from the phone’s + menu, with the browser’s permission.
   final Future<void> Function(EditableTextState)? onPaste;
@@ -576,7 +572,7 @@ class _ComposerState extends State<Composer> {
                     width: room.maxWidth,
                     ways: ways,
                     options: chat.config.isNotEmpty,
-                    keyboardOpen: widget.keyboardOpen,
+                    keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
                     over:
                         choosing ||
                         chat.queue.isNotEmpty ||
@@ -624,7 +620,10 @@ class _ComposerState extends State<Composer> {
                   ? () => stopTurn(context, chat, widget.daemon)
                   : null,
               options: foldOptions
-                  ? _menus.rows(ConfigPicks.of(chat).shown(chat.config))
+                  ? _menus.rows(
+                      context,
+                      ConfigPicks.of(chat).shown(chat.config),
+                    )
                   : const [],
               onAttach: () => unawaited(_attach()),
               onMention: () {

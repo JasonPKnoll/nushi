@@ -49,7 +49,8 @@ class ChatScreen extends StatelessWidget {
     final daemon = phone.daemon!;
     // Read here, above the screen's Scaffold, whose body has the keyboard
     // taken out.
-    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final media = MediaQuery.of(context);
+    final typing = media.viewInsets.bottom > 0;
     final roomy = phoneRoomy(context);
     final assistant = daemon.isAssistantChat(chat.id);
     return ListenableBuilder(
@@ -149,14 +150,17 @@ class ChatScreen extends StatelessWidget {
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 6,
                 ),
-                // Its home is no folder the user picked: not shown.
-                child: Composer(
-                  chat: chat,
-                  daemon: daemon,
-                  folder: !assistant,
-                  room: room,
-                  keyboardOpen: typing,
-                  onPaste: (field) => pasteInto(chat, field),
+                // The Scaffold removed the keyboard inset from its body.
+                // The composer's menus open over the whole screen.
+                child: MediaQuery(
+                  data: media,
+                  child: Composer(
+                    chat: chat,
+                    daemon: daemon,
+                    folder: !assistant,
+                    room: room,
+                    onPaste: (field) => pasteInto(chat, field),
+                  ),
                 ),
               ),
       ),
