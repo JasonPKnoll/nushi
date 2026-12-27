@@ -305,9 +305,14 @@ jobs:
         with:
           path: ~/AppData/Local/nushi-build/mermaid
           key: mermaid-${{ runner.os }}-${{ hashFiles('tools/mermaid/mermaid.lock') }}
-      - shell: bash
+      # A manual rebuild checks out the tag, whose release script can
+      # predate the installer. Every published release still requires it.
+      - id: installer
+        if: github.event_name != 'workflow_dispatch' || hashFiles('tools/package-windows.sh') != ''
+        shell: bash
         run: tools/release.sh "$VERSION" windows
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.installer.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
           path: dist/

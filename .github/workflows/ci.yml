@@ -643,9 +643,17 @@ jobs:
       - if: ${{ env.WRITE_CACHE == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: *mermaid-windows
-      - shell: bash
+      # A manually rebuilt release can predate the installer. Check
+      # that tag with the Windows app build it originally ran.
+      - if: github.event_name == 'workflow_dispatch' && hashFiles('tools/package-windows.sh') == ''
+        working-directory: app
+        run: flutter build windows
+      - id: installer
+        if: github.event_name != 'workflow_dispatch' || hashFiles('tools/package-windows.sh') != ''
+        shell: bash
         run: tools/release.sh 0.0.0-ci windows
-      - run: pwsh tools/windows-installer-smoke.ps1 dist/nushi-0.0.0-ci-windows-amd64-setup.exe
+      - if: steps.installer.outcome == 'success'
+        run: pwsh tools/windows-installer-smoke.ps1 dist/nushi-0.0.0-ci-windows-amd64-setup.exe
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
