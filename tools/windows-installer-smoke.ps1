@@ -37,8 +37,10 @@ function Running([string]$name) {
 }
 
 # Runs the installer, or the uninstaller, silently, and returns its exit code.
-function Run-Setup([string]$program, [string]$log) {
-    $p = Start-Process $program -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logs\$log.log`"" -Wait -PassThru
+function Run-Setup([string]$program, [string]$log, [string]$option) {
+    $options = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logs\$log.log`""
+    if ($option) { $options += $option }
+    $p = Start-Process $program -ArgumentList $options -Wait -PassThru
     $p.ExitCode
 }
 
@@ -67,6 +69,22 @@ function Wait-Gone {
 
 if (Test-Path $app) { Fail "$app is there before the install" }
 
+# No alternate destination, even with the directory page hidden. A first
+# install must also leave a populated default folder alone.
+$other = Join-Path $env:RUNNER_TEMP 'other install'
+foreach ($folder in $other, $app) {
+    $marker = Join-Path $folder 'data\example.txt'
+    New-Item -ItemType Directory -Path (Split-Path $marker) -Force | Out-Null
+    Set-Content $marker 'keep me'
+    $option = if ($folder -eq $other) { '/DIR="' + $folder + '"' } else { '' }
+    $code = Run-Setup $Setup ("refused-" + (Split-Path $folder -Leaf)) $option
+    if ($code -eq 0 -or (Test-Path $uninstallKey)) { Fail "installed over $folder" }
+    if ((Get-Content $marker) -ne 'keep me') { Fail "changed $marker" }
+    Remove-Item $marker
+    Remove-Item (Split-Path $marker)
+    Remove-Item $folder
+}
+
 # Installed.
 $code = Run-Setup $Setup 'install'
 if ($code -ne 0) { Fail "the install exited $code" }
@@ -84,11 +102,24 @@ if (-not $entry) { Fail "no uninstall entry at $uninstallKey" }
 if ($entry.InstallLocation.TrimEnd('\') -ne $app) { Fail "the uninstall entry names $($entry.InstallLocation)" }
 Write-Host "installed: $app, version $($entry.DisplayVersion)"
 
+# If the helper can't run, uninstall must stop before removing files.
+$helper = Join-Path $app 'nushid.exe'
+Move-Item $helper "$helper.saved"
+Set-Content $helper 'invalid executable'
+Run-Setup (Join-Path $app 'unins000.exe') 'helper-refused' | Out-Null
+if (-not (Test-Path (Join-Path $app 'nushi.exe'))) { Fail "uninstalled without the stop check" }
+Remove-Item $helper
+Move-Item "$helper.saved" $helper
+
 # Upgraded over itself with its daemon running: the daemon is stopped by its
 # stop event (its log says so), and the files are replaced.
+$extra = Join-Path $app 'data\example.txt'
+Set-Content $extra 'keep me'
 Start-Daemon
 $code = Run-Setup $Setup 'upgrade'
 if ($code -ne 0) { Fail "the upgrade exited $code" }
+if ((Get-Content $extra) -ne 'keep me') { Fail "upgrade changed $extra" }
+Remove-Item $extra
 if ((Running 'nushid.exe').Count -ne 0) { Fail "the daemon still runs after the upgrade" }
 if (-not (Select-String -Quiet -SimpleMatch "the app's stop event" (Join-Path $devData 'nushid.log'))) {
     Fail "the daemon's log doesn't say its stop event stopped it"

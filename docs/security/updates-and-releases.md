@@ -175,13 +175,13 @@ Unauthenticated GitHub API requests share a limit of 60 per hour per address. An
 
 The installer runs as you and never asks for admin rights. Inno Setup builds it in the release's `windows` job.
 
-- **Writes:** The app and daemon go to `%LOCALAPPDATA%\Programs\Nushi`. Each install first deletes that folder's `data` subfolder, so no old assets remain.
+- **Writes:** The app and daemon go to `%LOCALAPPDATA%\Programs\Nushi`. Setup rejects other destinations and nonempty folders without a matching uninstall entry. An upgrade replaces packaged files and leaves unrelated files intact.
   - The Start menu shortcut is `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Nushi.lnk`. It carries the AppUserModelID `com.nushihq.Nushi` and starts in your home folder.
   - Apps lists the uninstaller through `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{218123F6-E223-4E43-B3EB-4559E4600DA6}_is1`.
 - **Runs:** Before it changes files, the installer runs its own `nushid.exe` from its temporary folder as [`-stop-for-setup`](linux-and-windows.md#the-installers-stop-nushid--stop-for-setup). The uninstaller runs the installed one, only after you confirm the uninstall and before it removes any file.
   - The last page's Launch Nushi opens the shortcut. It's ticked by default and skipped in a silent run.
 - **Limits:** The uninstaller removes what the installer wrote and what the app writes that names the install. The data folder `%LOCALAPPDATA%\Nushi` and the assistant's home `%USERPROFILE%\.nushi\assistant` stay.
-  - While Nushi is open, the installer and uninstaller change nothing. A silent run waits on the Retry box unless it has `/SUPPRESSMSGBOXES`, which fails it at once.
+  - While Nushi is open or the stop helper cannot run, the installer and uninstaller change nothing. A silent run waits on the Retry box unless it has `/SUPPRESSMSGBOXES`, which fails it at once.
   - The uninstaller deletes Start at login's `Nushi daemon` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` only when it starts this install's `nushi.exe`, with its `StartupApproved` record.
   - It deletes `HKCU\Software\Classes\AppUserModelId\com.nushihq.Nushi`, the app's registration for notifications.
   - It deletes `HKCU\Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}`, the COM server a click on a notification starts, only when its `LocalServer32` is this install's `nushi.exe`.

@@ -48,6 +48,7 @@ VersionInfoVersion={#FileVersion}
 ; install for everyone.
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\Nushi
+UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ; x64 only: Flutter builds the app for the machine it builds on.
@@ -80,10 +81,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "{#Package}\nushid.exe"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#Package}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[InstallDelete]
-; The old version's Flutter assets, so none outlives its release.
-Type: filesandordirs; Name: "{app}\data"
-
 [Icons]
 ; Started in the home folder, so the app, and the daemon it starts, don't
 ; hold the install's folder as their current folder. A daemon started
@@ -96,6 +93,7 @@ Filename: "{autoprograms}\Nushi.lnk"; Description: "{cm:LaunchProgram,Nushi}"; F
 
 [Code]
 const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{218123F6-E223-4E43-B3EB-4559E4600DA6}_is1';
   { nushid -stop-for-setup's exit codes (cmd/nushid/stopforsetup_windows.go). }
   SetupStopped = 0;
   SetupAppOpen = 3;
@@ -111,46 +109,82 @@ const
   AppIdKey = 'Software\Classes\AppUserModelId\{#AppUserModelID}';
   ActivatorKey = 'Software\Classes\CLSID\{6E2A7C14-9B3D-4F58-A1E0-5C8D2B7F4A93}';
 
+{ Hiding the directory page still allows /DIR and /LOADINF. Only upgrade
+  a populated folder when this installer's uninstall entry names it.
+  Leave old files to the uninstall log, never delete a whole asset tree. }
+function InstallFolderOK(): Boolean;
+var
+  Folder, Previous: String;
+  Entry: TFindRec;
+begin
+  Result := False;
+  Folder := ExpandConstant('{app}');
+  if Folder <> ExpandConstant('{autopf}\Nushi') then
+    Exit;
+  if not DirExists(Folder) then
+    Result := True
+  else if RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
+    (RemoveBackslashUnlessRoot(Previous) = Folder) then
+    Result := True
+  else if FindFirst(Folder + '\*', Entry) then
+  begin
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then
+          Exit;
+      until not FindNext(Entry);
+      Result := True;
+    finally
+      FindClose(Entry);
+    end;
+  end;
+end;
+
 { StopInstall runs Daemon (a nushid.exe) with -stop-for-setup on the
   install's folder until nothing of Nushi's runs from there, asking the
   user to quit Nushi, or to end a daemon that won't stop, between tries.
   False when the user cancels. A silent run asks too, and waits, unless it
-  has /SUPPRESSMSGBOXES, which answers Cancel: then it fails at once. A
-  nushid that can't be run at all stops nothing, and the run goes on. }
+  has /SUPPRESSMSGBOXES, which answers Cancel: then it fails at once.
+  Continue only after the helper has confirmed the install is idle. }
 function StopInstall(const Daemon: String): Boolean;
 var
   Code: Integer;
   Msg: String;
 begin
-  Result := True;
+  Result := False;
   while True do
   begin
     if not Exec(Daemon, '-stop-for-setup ' + AddQuotes(ExpandConstant('{app}')), '', SW_HIDE,
       ewWaitUntilTerminated, Code) then
     begin
       Log('nushid -stop-for-setup did not run: ' + SysErrorMessage(Code));
+      Msg := 'Could not check whether Nushi is running. Check nushid.exe, then click Retry.';
+    end
+    else if Code = SetupStopped then
+    begin
+      Result := True;
       Exit;
-    end;
-    if Code = SetupStopped then
-      Exit;
-    if Code = SetupAppOpen then
+    end
+    else if Code = SetupAppOpen then
       Msg := 'Nushi is open. Quit Nushi, then click Retry.'
     else
       Msg := 'Nushi''s daemon (nushid.exe) didn''t stop. End it in Task Manager, then click Retry.';
     if SuppressibleMsgBox(Msg, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
-    begin
-      Result := False;
       Exit;
-    end;
   end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  if not InstallFolderOK() then
+  begin
+    Result := ExpandConstant('Nushi needs an empty folder or an existing installation at {autopf}\Nushi.');
+    Exit;
+  end;
   Result := '';
   ExtractTemporaryFile('nushid.exe');
   if not StopInstall(ExpandConstant('{tmp}\nushid.exe')) then
-    Result := 'Nushi is still running, so it wasn''t changed.';
+    Result := 'Could not confirm that Nushi stopped. No files were changed.';
 end;
 
 { The uninstaller stops the daemon at usUninstall: after the user said yes
@@ -162,9 +196,8 @@ var
   Daemon: String;
 begin
   Daemon := ExpandConstant('{app}\nushid.exe');
-  if FileExists(Daemon) then
-    if not StopInstall(Daemon) then
-      Abort;
+  if not StopInstall(Daemon) then
+    Abort;
 end;
 
 { Once the files are gone: Start at login's entry if it starts this

@@ -83,6 +83,8 @@ Download `nushi-X.Y.Z-windows-amd64-setup.exe` and its `.sha256` file from [Rele
 
 The installer needs no admin rights. It installs Nushi for you alone in `%LOCALAPPDATA%\Programs\Nushi` and adds Nushi to the Start menu. To upgrade, run the newer installer. If Nushi is open, the installer asks you to quit it first; it stops the daemon itself.
 
+Setup uses only that folder. If it already contains files from a manual install, move them aside first. If the uninstaller cannot run `nushid.exe`, run the installer again to repair it, then retry.
+
 To uninstall, choose Nushi in **Settings › Apps › Installed apps**, then **Uninstall**. You keep the data folder, `%LOCALAPPDATA%\Nushi`, and the assistant's home, `%USERPROFILE%\.nushi\assistant`.
 
 ## Updates
